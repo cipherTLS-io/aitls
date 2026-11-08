@@ -1,0 +1,6 @@
+/cterm
+/site/out/
+/corpus/*/doc/.git
+hack/private-terms
+*.local.*
+.DS_Store

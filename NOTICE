@@ -1,0 +1,8 @@
+the cryptographer's terminal
+Copyright The cryptographers-terminal Authors.
+
+Licensed under the Apache License, Version 2.0 (see the LICENSE file).
+
+Third-party dependencies are obtained through the language's module system; no vendored
+third-party source is checked in. Their notices and licence texts are bundled with released
+binaries.
