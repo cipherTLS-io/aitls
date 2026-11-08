@@ -18,31 +18,34 @@ updated: 2026-11-07
 updated_by: veronaimars
 phases:
   - id: M0
-    title: Walking skeleton — inspect one chain, one finding, one explanation cited for the installed release
+    title: Walking skeleton — inspect one chain, one finding, one explanation cited for the installed release (design §7)
     status: todo
     depends_on: []
     subphases:
       - id: M0.0
-        title: Spike — parse one certificate, detect the installed release, fetch one section from the core
+        title: Spike — parse one certificate, detect the installed release, fetch one section from the core (design §3, §4)
         status: todo
         deliverables:
           - id: M0.0-d1
             done: false
             desc: docs/findings-m0.md records the parser choice, how the release is detected, and what the core API must expose
       - id: M0.1
-        title: Inspect
+        title: Inspect (design §3, §5.1)
         status: todo
         deliverables:
           - id: M0.1-d1
             done: false
             desc: "`cterm inspect leaf.pem int.pem root.pem` prints subject, issuer, validity, key type and extensions for each, then the findings the core's correctness checks return for the set"
+          - id: M0.1-d2
+            done: false
+            desc: "the stack identity from the core's host probe is printed first, and a mismatch between the openssl on PATH and what a consumer links is itself a finding (design §4)"
         acceptance:
           - id: M0.1-a1
             met: false
             check: fresh clone → `cterm inspect` on a fixture with root, intermediate and leaf prints no finding → drop the intermediate → prints "chain incomplete" naming the missing issuer and citing openssl-verify OPTIONS -untrusted
             method: e2e
       - id: M0.2
-        title: Explain
+        title: Explain (design §4, §5.2)
         status: todo
         deliverables:
           - id: M0.2-d1
@@ -61,7 +64,7 @@ phases:
     depends_on: [M0]
     subphases:
       - id: M1.1
-        title: A directory of artifacts becomes a graph with findings on edges
+        title: A directory of artifacts becomes a graph with findings on edges (design §3)
         status: todo
         deliverables:
           - id: M1.1-d1
@@ -80,7 +83,7 @@ phases:
     depends_on: [M1]
     subphases:
       - id: M2.1
-        title: Panes, command line, cases
+        title: Panes, command line, cases (design §3, §5.1)
         status: todo
         deliverables:
           - id: M2.1-d1
@@ -99,7 +102,7 @@ phases:
     depends_on: [M2]
     subphases:
       - id: M3.1
-        title: Named rule sets from the core
+        title: Named rule sets from the core (core design §7 M3)
         status: todo
         deliverables:
           - id: M3.1-d1

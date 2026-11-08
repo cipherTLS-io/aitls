@@ -54,9 +54,22 @@ case/<id>/ (artifacts, probe, findings, notes) ──▶ persisted workspace
 | Panes | INPUT, FINDINGS, BYTES, TRUST, EXPLAIN; command line; keyboard map | `internal/tui/` |
 | Case | a directory per case: artifacts, probe output, findings JSON, notes; masked by default | `internal/casefile/` |
 
-## 4. Schemas
+## 4. Platform realities
 
-### 4.1 Case
+The stack identity (core design §4) is the first thing a case shows, because on the machines operators use the
+`openssl` on `PATH` is rarely the one their services link (core design §2 measured five stacks on one Mac).
+
+- `cterm` runs the core's host probe when a case opens and stores `probe.json` with the case.
+- A mismatch in the probe (a consumer linking a different release than the binary on `PATH`; an `OPENSSL_CONF`
+  that changes the answers; `/usr/bin/openssl` being LibreSSL) is a finding with a rule behind it, shown beside
+  the artifact findings, never hidden in a header.
+- `explain` names the release it answered for and where that release came from. When the host's `openssl` is
+  not OpenSSL, it answers for the nearest OpenSSL on the machine and says so, or declines.
+- Checks never run on the host binary; they run in the core's pinned image for the release the case names.
+
+## 5. Schemas
+
+### 5.1 Case
 
 ```text
 case/017/
@@ -67,7 +80,7 @@ case/017/
   notes.md
 ```
 
-### 4.2 Explain result
+### 5.2 Explain result
 
 ```json
 {"query": "-untrusted", "release": "4.1.0", "source": "host probe: /opt/homebrew/bin/openssl",
@@ -79,11 +92,11 @@ case/017/
 When the host's `openssl` is not OpenSSL (LibreSSL on a Mac), `source` says so and `explain` answers for the
 nearest OpenSSL on the machine, naming it, or declines.
 
-## 5. Repositories
+## 6. Repositories
 
 Core design §6. This repository imports the core and pins a release; it holds no manuals and no checks.
 
-## 6. Build roadmap as slices
+## 7. Build roadmap as slices
 
 - **M0** `inspect` on one chain: parsed fields and one finding from the core; `explain` cited for the host's
   release; the stack identity in the header.
@@ -92,7 +105,7 @@ Core design §6. This repository imports the core and pins a release; it holds n
 - **M3** rule sets: `check --rules` against the core's named sets.
 - **M4** the protocol explorer; **M5** the key inventory. Unassigned: the notebook, live targets.
 
-## 7. Risks and mitigations
+## 8. Risks and mitigations
 
 | Risk | Verified how | Mitigation |
 |---|---|---|
@@ -101,7 +114,7 @@ Core design §6. This repository imports the core and pins a release; it holds n
 | Masking fails and a private key is shown | ⬜ M2 test: every pane renders a case with a private key and the test asserts no key bytes | masking is in the model layer, not the pane; a design note is required to change it |
 | The TUI becomes the product and the checks lag | ✅ the shape of the earlier module (a fake terminal) | M0 is two commands with no panes; panes arrive in M2 after findings are real |
 
-## 8. Verification
+## 9. Verification
 
 ```sh
 cterm inspect testdata/chain/leaf.pem testdata/chain/int.pem testdata/chain/root.pem   # fields, no finding
@@ -110,7 +123,7 @@ cterm explain -untrusted                                                        
 hack/acceptance/m0.sh
 ```
 
-## 9. Decisions
+## 10. Decisions
 
 - DR-001 independent, clean-room, open source; sole maintainer.
 - DR-002 one Go binary; findings from the core; nothing graded here.
