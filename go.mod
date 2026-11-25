@@ -1,3 +1,3 @@
-module github.com/veronaimars/cryptographers-terminal
+module github.com/ciphertls-io/aitls
 
 go 1.23
