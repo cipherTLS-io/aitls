@@ -1,83 +1,80 @@
-# cryptographers-terminal
+# aitls
 
-A keyboard-driven workbench for inspecting keys, certificates, protocols and trust relationships.
-You bring the artifact; it parses it, draws the trust graph, lists findings with evidence, and on
-`explain` cites the manual section for the OpenSSL release you are running.
+**Availability: scaffold; no working product release is claimed.** The examples below illustrate
+planned behavior. Start with the [current quickstart](docs/user/README.md),
+[limitations](docs/user/limitations.md), [setup gaps](docs/setup-review.md), and
+[design](docs/DESIGN.md).
 
-Working name: **the cryptographer's terminal**. Maintainer: veronaimars. Apache-2.0.
+**AITLS** (`ciphertls-io/aitls`, CLI `aitls`) is the AI-grounded companion and operator CLI for
+the real OpenSSL you already run — part of the **CipherTLS** (`ciphertls-io`) initiative.
 
-## What it does
+- **`v0.1` (`M6`) — Deterministic companion first:** Look up release-pinned OpenSSL documentation
+  beside your selected binary and execute explicit, typed read-only tasks (`certificate.expiry`)
+  with zero shell interpolation and zero model dependency.
+- **`v0.1` optional (`M7`) — Bounded natural-language routing:** Evaluate an optional `aitls ask`
+  entry point that maps plain-English intent to reviewed task IDs and typed slots — never raw
+  `argv`, never unreviewed execution — measured honestly against the deterministic baseline.
+- **Later (`M0`–`M5`) — Operator inspection workbench:** Chain inspection, host TLS stack findings,
+  trust graphs, keyboard-driven TUI panes, rule sets, and protocol/key workflows.
 
-- **Inspect** a certificate, key, request, chain, configuration or capture: parsed fields, raw
-  bytes and detected encodings side by side.
-- **Findings**, not grades: an incomplete chain, an unexpected issuer, a weak parameter, each with
-  the evidence that supports it and the rule set it comes from.
-- **Trust graph**: certificates, issuers, keys, names and signatures as edges you can follow into
-  the supporting bytes.
-- **Explain** any field, option or edge: what it is, why it matters, and the manual section for the
-  release in front of you.
-- **Protocol explorer** (later): a handshake as a timeline, what each side sends, signs and verifies.
+All manuals, reference packs, bridge logic, and verification rules come from
+[ciphertls-io/core](https://github.com/ciphertls-io/core). `aitls` never grades learners (see
+[openssl-workshop](https://github.com/ciphertls-io/openssl-workshop)) and never duplicates OpenSSL
+command construction.
 
-Private material is hidden by default. There is no decrypt button; the job is to make cryptographic
-systems inspectable, not to pretend ciphertext is crackable.
+Selected direction: [design §5.3](docs/DESIGN.md#53-companion-client),
+[core DR-008](https://github.com/ciphertls-io/core/blob/main/docs/decisions/DR-008-companion-first.md),
+and [core DR-009](https://github.com/ciphertls-io/core/blob/main/docs/decisions/DR-009-ciphertls-org-and-rename.md).
 
-## A look (mockup of the M2 workbench; M0 is the `inspect` and `explain` commands alone)
+Maintainer: `veronaimars`. License: Apache-2.0.
+
+## A look (`v0.1` M6/M7 target — illustrative, not yet captured from a release)
 
 ```text
- cterm · case 017 · openssl 4.1.0 (host)                   private material: masked
-┌─ INPUT ────────────────────────────────┬─ FINDINGS ─────────────────────────────┐
-│ leaf.pem    X.509  EC P-256            │ ! chain incomplete: no issuer found    │
-│ root.pem    X.509  EC P-256   CA       │   for leaf.pem; AKI names CN=int       │
-│ server.cnf  config                     │ · leaf.pem expires in 41 days          │
-│                                        │ · no private key material seen         │
-├─ BYTES leaf.pem ───────────────────────┼─ TRUST ────────────────────────────────┤
-│ 0000  30 82 02 1a 30 82 01 bf a0 03    │ [root] ─signs─▶ [int?] ─signs─▶ [leaf] │
-│ 000a  02 01 02 02 14 1a 8e 4f 06 a1    │                  └ not in this case    │
-│ 0014  82 9c 7e 19 b3 4f c0 42 8a d2    │                                        │
-├─ EXPLAIN ──────────────────────────────┴────────────────────────────────────────┤
-│ > explain chain incomplete                                                      │
-│ The verifier builds a path from leaf.pem to a trusted root and found no         │
-│ certificate that signed leaf.pem. Supply the intermediate as untrusted input.   │
-│ openssl-verify(1) OPTIONS -untrusted · correctness/chain on 4.1.0               │
-└─────────────────────────────────────────────────────────────────────────────────┘
- 1 input  2 bytes  3 trust  4 findings    ? explain    : command    q quit
+$ aitls doc x509 -enddate --binary /opt/homebrew/bin/openssl
+OpenSSL 4.1.0 (23 Oct 2026) · doc/man1/openssl-x509.pod.in · OPTIONS / -enddate
+  Prints out the expiry date of the certificate, that is the notAfter date.
+  source: openssl-4.1.0 (cached offline, checked 2026-11-24)
+
+$ aitls expiry leaf.pem --binary /opt/homebrew/bin/openssl
+plan:     /opt/homebrew/bin/openssl x509 -in leaf.pem -noout -enddate
+observed: notAfter=Nov 24 21:00:00 2027 GMT  (2027-11-24T21:00:00Z)
+verdict:  none (expiry observation only; not trust validation)
+
+# Optional M7 (only if held-out evaluation beats the deterministic baseline):
+$ aitls ask "when does leaf.pem expire?"
+matched:  certificate.expiry  { cert: "leaf.pem" }   (review plan before running; no shell argv from model)
 ```
 
-Findings come from the core's checks run on the real `openssl`; the explanation quotes the manual for the
-release on the host. Nothing here decrypts anything.
+*Illustrative output only, not a captured run. Published examples must come from real M6/M7 runs.*
 
-## Who it is for
+## Later roadmap (`M0`–`M3` inspection & TUI workbench)
 
-People operating real systems: auditing a chain, checking a server against a baseline, working an
-incident from a capture. People learning the same material start in the
-[openssl-workshop](https://github.com/veronaimars/openssl-workshop), which grades;
-this terminal reports.
+Once `M6` proves the companion foundation and `core M0` ships pinned-container chain checks,
+`aitls` adds `inspect`, `explain`, trust graphs (`M1`), keyboard-driven TUI panes (`M2`), and
+named policy rule sets (`M3`). Private key material is masked by default from the first
+artifact-reading phase (`R-10`); there is no decrypt button. See [ROADMAP.md](ROADMAP.md) and
+[docs/DESIGN.md](docs/DESIGN.md).
 
-## Status
+## Status & Layout
 
-Scaffold. Nothing runs yet. Delivery state: `docs/PHASES.md`, proven by `hack/acceptance/`.
-Direction: `ROADMAP.md`. Design: `docs/DESIGN.md`. Decisions: `docs/decisions/`.
-
-## Layout
+Scaffold. Nothing runs yet. Delivery state lives in [docs/PHASES.md](docs/PHASES.md), proven by
+[hack/acceptance/phases.json](hack/acceptance/phases.json).
 
 | Path | What |
 |---|---|
-| `cmd/cterm/` | the CLI and the TUI (`inspect`, `explain`, `check`, later `case`) |
-| `internal/` | parsers, trust graph, findings, panes (created in M0) |
-| `docs/` | design, phases, decisions |
-| `hack/` | `check.sh` (scrub) and the acceptance gates |
-
-The corpus, the release images, the checks and the rule sets come from
-[cryptographers-core](https://github.com/veronaimars/cryptographers-core), imported as a Go module
-and pinned to a release.
+| `cmd/aitls/` | CLI entry point (placeholder stub until M6.1) |
+| `internal/` | Companion CLI rendering (M6), optional NL client (M7), later parsers/graph/TUI (M0–M2) |
+| `docs/` | `DESIGN.md`, `PHASES.md`, `decisions/`, `setup-review.md`, `user/` |
+| `hack/` | `ci.sh` (local commit gate), `check.sh` (privacy scrub), `acceptance.py` |
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md): the gate, the DCO sign-off (`git commit -s`), the commit
-grammar, and what happens after you open an issue or a pull request. Governance is in
-[GOVERNANCE.md](GOVERNANCE.md) and [MAINTAINERS.md](MAINTAINERS.md); security reports go through
-[SECURITY.md](SECURITY.md). Issues labelled `good first issue` need no prior context.
+See [CONTRIBUTING.md](CONTRIBUTING.md): run `sh hack/ci.sh` locally, sign off every commit
+(`git commit -s`), and follow Conventional Commits. Governance is in [GOVERNANCE.md](GOVERNANCE.md)
+and [MAINTAINERS.md](MAINTAINERS.md); security reports go through [SECURITY.md](SECURITY.md).
+M6 depends on `core:M6`; `openssl-workshop` is not a prerequisite.
 
 ## Licence
 
-Apache-2.0 (`LICENSE`). Third-party material, if any, is listed in `NOTICE`.
+Apache-2.0 ([LICENSE](LICENSE)). See [NOTICE](NOTICE).

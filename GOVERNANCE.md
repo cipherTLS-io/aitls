@@ -1,6 +1,6 @@
 # Governance
 
-> **Status: bootstrapping.** the cryptographer's terminal has a single founding maintainer. This document describes
+> **Status: bootstrapping.** AITLS has a single founding maintainer. This document describes
 > the model the project grows into; the thresholds below become operative as the maintainer
 > count grows. [MAINTAINERS.md](MAINTAINERS.md) reflects the current reality.
 

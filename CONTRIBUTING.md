@@ -6,7 +6,7 @@ By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 ## This repository
 
 - A finding is produced by a check in the core, never by prose here. If the terminal should report
-  something new, the check lands in `cryptographers-core` first and this repository consumes it.
+  something new, the check lands in `ciphertls-io/core` first and this repository consumes it.
 - Every explanation cites the manual page and section it relies on. Text with no citation is not merged.
 - Private key material stays masked by default in every pane; a change that shows it needs a design note.
 
@@ -14,7 +14,7 @@ By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 - **Discussions** for questions, ideas and show-and-tell.
 - **Issues** for work with a proving command. Blank issues are off; pick a template.
-- Issues labelled `good first issue` are complete, bounded and need no prior context.
+- Confirm that a labelled issue has a working proving command and satisfied prerequisites before taking it.
   `help wanted` marks work the maintainer would like a hand with.
 - Open an issue or a design document (`docs/design/`) before a large change; small fixes can go
   straight to a pull request.
@@ -24,12 +24,19 @@ By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 One command is the commit gate for this repository and CI runs the same thing:
 
 ```
-hack/check.sh
+sh hack/ci.sh
 ```
 
-It fails on any real name, private path, employer or partner name, or money figure, so handles
-only. For Go repositories the CI workflow also runs `gofmt -l`, `go vet` and `go build`, and
-checks that every unmet phase gate in `hack/acceptance/` still exits non-zero.
+Requires Go from `go.mod` and Python 3.9 or newer (standard library only). The same command
+runs formatting enforcement, vet, Go tests/build, the privacy scrub, acceptance-dispatch tests
+and the milestone manifest. Implemented gates must pass. Declared skeletons remain PENDING;
+a green commit gate does not certify a product milestone. Manual checks remain pending until run.
+
+Use `python3 hack/acceptance.py --phase M6` to demand actual M6 acceptance; it fails while M6 is
+a skeleton. `requires` in the manifest lists host capabilities; dependencies live in PHASES.
+The dispatcher validates milestone IDs and gate paths, not the complete YAML schema or remote
+repository readiness. Check cross-repository dependency evidence at the pinned consumer revision.
+See [agent review instructions](AGENTS.md) and [setup review](docs/setup-review.md).
 
 ## Developer Certificate of Origin
 

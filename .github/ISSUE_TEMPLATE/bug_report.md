@@ -16,7 +16,7 @@ labels: bug
 
 ### Versions
 
-- cryptographers-terminal: `<git sha or release>`
+- aitls: `<git sha or release>`
 - OpenSSL in the image or on the host: `openssl version`
 - OS and container runtime:
 
