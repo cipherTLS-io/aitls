@@ -1,3 +1,26 @@
+<!-- markframe:start -->
+<p align="center">
+  <img src="./brand/readme/hero.svg" width="100%" alt="Header"/>
+</p>
+
+<p align="center">
+  <a href="docs/user/README.md"><img src="./brand/readme/nav-quickstart.svg" alt="Quickstart"/></a>&nbsp;
+  <a href="docs/DESIGN.md"><img src="./brand/readme/nav-design.svg" alt="Design"/></a>&nbsp;
+  <a href="ROADMAP.md"><img src="./brand/readme/nav-roadmap.svg" alt="Roadmap"/></a>&nbsp;
+  <a href="docs/user/limitations.md"><img src="./brand/readme/nav-limitations.svg" alt="Limitations"/></a>
+</p>
+
+<p align="center">
+  <a href="docs/DESIGN.md"><img src="./brand/readme/card-deterministic-companion.svg" width="48.8%" alt="Deterministic Companion"/></a>&nbsp;
+  <a href="docs/DESIGN.md#53-companion-client"><img src="./brand/readme/card-bounded-nl-routing.svg" width="48.8%" alt="Bounded NL Routing"/></a>
+  <br/>
+  <a href="ROADMAP.md"><img src="./brand/readme/card-inspection-tui-panes.svg" width="48.8%" alt="Inspection &amp; TUI Panes"/></a>&nbsp;
+  <a href="docs/user/limitations.md"><img src="./brand/readme/card-limitations-phases.svg" width="48.8%" alt="Limitations &amp; Phases"/></a>
+</p>
+
+---
+<!-- markframe:end -->
+
 # aitls
 
 **Availability: scaffold; no working product release is claimed.** The examples below illustrate

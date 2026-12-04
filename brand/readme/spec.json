@@ -1,0 +1,142 @@
+{
+  "palette": "spectral-navy",
+  "palette_overrides": {
+    "bg": "#0c0a21",
+    "card": "#141133",
+    "subcard": "#1c1848",
+    "chip": "#221d54",
+    "border": "#2e2968",
+    "border_light": "#4a458c",
+    "fg": "#f4f2fa",
+    "muted": "#b8b5d4",
+    "dim": "#8a86ad",
+    "cyan": "#ebae45",
+    "blue": "#a6a9ec",
+    "violet": "#7b79cf",
+    "teal": "#5fd49a",
+    "amber": "#fbe08c",
+    "coral": "#e87966"
+  },
+  "attribution": false,
+  "divider": true,
+  "hero": {
+    "wordmark": "aitls",
+    "eyebrow": "COMPANION CLI  \u00b7  M6 / M7",
+    "mark": {
+      "svg_file": "../nautilus.svg",
+      "preserve_colors": true,
+      "tile_from": "#241f5e",
+      "tile_to": "#120f36",
+      "tile_border": "#4a458c"
+    },
+    "headline": [
+      "Grounded OpenSSL.",
+      "Operator-first CLI."
+    ],
+    "headline_second_accent": "cyan",
+    "subtitle": [
+      "Release-pinned docs and typed read-only tasks over your binary.",
+      "Bounded NL routing evaluated against a deterministic baseline."
+    ],
+    "chips": [
+      {
+        "label": "Deterministic M6",
+        "accent": "cyan"
+      },
+      {
+        "label": "Bounded NL M7",
+        "accent": "blue"
+      },
+      {
+        "label": "Keys Masked R-10",
+        "accent": "teal"
+      }
+    ],
+    "schematic": {
+      "title": "COMPANION FLOW",
+      "left": {
+        "title": "TASK",
+        "sub": "typed slots"
+      },
+      "center": {
+        "title": "CORE",
+        "sub1": "reviewed",
+        "sub2": "plan only"
+      },
+      "right": {
+        "title": "OUT",
+        "sub": "masked"
+      },
+      "status": "scaffold \u00b7 depends on core:M6",
+      "status_accent": "amber"
+    }
+  },
+  "nav": [
+    {
+      "label": "Quickstart",
+      "url": "docs/user/README.md",
+      "accent": "cyan"
+    },
+    {
+      "label": "Design",
+      "url": "docs/DESIGN.md",
+      "accent": "blue"
+    },
+    {
+      "label": "Roadmap",
+      "url": "ROADMAP.md",
+      "accent": "teal"
+    },
+    {
+      "label": "Limitations",
+      "url": "docs/user/limitations.md",
+      "accent": "amber"
+    }
+  ],
+  "cards": [
+    {
+      "eyebrow": "V0.1 TARGET  \u00b7  M6",
+      "title": "Deterministic Companion",
+      "accent": "cyan",
+      "url": "docs/DESIGN.md",
+      "lines": [
+        "Look up release-pinned OpenSSL docs beside your",
+        "binary and run typed read-only tasks without a model."
+      ],
+      "footer": "ZERO SHELL INTERPOLATION"
+    },
+    {
+      "eyebrow": "OPTIONAL  \u00b7  M7",
+      "title": "Bounded NL Routing",
+      "accent": "blue",
+      "url": "docs/DESIGN.md#53-companion-client",
+      "lines": [
+        "Maps plain-English intent to reviewed task IDs and",
+        "typed slots \u2014 never raw argv or unreviewed runs."
+      ],
+      "footer": "EVALUATED VS BASELINE"
+    },
+    {
+      "eyebrow": "LATER WORKBENCH  \u00b7  M0-M3",
+      "title": "Inspection & TUI Panes",
+      "accent": "teal",
+      "url": "ROADMAP.md",
+      "lines": [
+        "Chain inspection, host TLS stack findings, trust",
+        "graphs, keyboard TUI panes, and policy rule sets."
+      ],
+      "footer": "PRIVATE KEYS MASKED (R-10)"
+    },
+    {
+      "eyebrow": "STATUS  \u00b7  GUARDRAILS",
+      "title": "Limitations & Phases",
+      "accent": "amber",
+      "url": "docs/user/limitations.md",
+      "lines": [
+        "Scaffold stage; depends on core:M6 while keeping",
+        "every command contract owned by ciphertls-io/core."
+      ],
+      "footer": "DOCS/PHASES.MD  \u00b7  APACHE-2.0"
+    }
+  ]
+}
