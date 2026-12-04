@@ -23,11 +23,13 @@
     "wordmark": "aitls",
     "eyebrow": "COMPANION CLI  \u00b7  M6 / M7",
     "mark": {
-      "svg_file": "../nautilus.svg",
+      "svg_file": "../nautilus-animated.svg",
       "preserve_colors": true,
       "tile_from": "#241f5e",
       "tile_to": "#120f36",
-      "tile_border": "#4a458c"
+      "tile_border": "#4a458c",
+      "tile_sheen": "#fbe08c",
+      "tile_sheen_dur": "8.0s"
     },
     "headline": [
       "Grounded OpenSSL.",
@@ -68,7 +70,8 @@
         "sub": "masked"
       },
       "status": "scaffold \u00b7 depends on core:M6",
-      "status_accent": "amber"
+      "status_accent": "amber",
+      "status_pulse": true
     }
   },
   "nav": [
