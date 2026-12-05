@@ -23,9 +23,10 @@
 
 # aitls
 
-**Availability: `M6` deterministic companion CLI implemented and verified (`2026-12-05`, OpenSSL
-`4.1.0` & `4.1.1`); `M7` and `M0`–`M3` remain pending.** No public binary release is published yet.
-Start with the [M6 quickstart](docs/user/README.md), [M6 findings](docs/findings-m6.md),
+**Availability: `M6` deterministic companion CLI and optional `M7` bounded `ask` router implemented
+and verified (`2026-12-05`, OpenSSL `4.1.0` & `4.1.1`); `M0`–`M3` remain pending.** No public binary
+release is published yet. Start with the [M6 quickstart](docs/user/README.md),
+[M6 findings](docs/findings-m6.md), [M7 findings](docs/findings-m7.md),
 [limitations](docs/user/limitations.md), and [design](docs/DESIGN.md).
 
 **AITLS** (`ciphertls-io/aitls`, CLI `aitls`) is the AI-grounded companion and operator CLI for
@@ -70,13 +71,15 @@ status:   completed (exit 0)
 observed: notAfter=Dec 31 23:59:59 2027 GMT (2027-12-31T23:59:59Z)
 verdict:  none (expiry observation only; not trust, hostname, or revocation validation)
 
-# Planned optional M7 (pending; only if held-out evaluation beats the deterministic baseline):
-$ aitls ask "when does leaf.pem expire?"
-matched:  certificate.expiry  { cert: "leaf.pem" }   (review plan before running; no shell argv from model)
+# Optional M7 bounded router (review-only by default; pass --execute to run via M6 bridge):
+$ aitls ask "when does leaf.pem expire?" --binary /opt/homebrew/bin/openssl
+matched:  certificate.expiry { cert_path: "leaf.pem" } (router: bounded-lexical-v1, diagnostic: high)
+plan:     /opt/homebrew/bin/openssl x509 -in leaf.pem -noout -enddate (plan_sha256: f5ffb81be981)
+next:     not executed; review plan then run `aitls expiry leaf.pem --binary /opt/homebrew/bin/openssl --plan-sha256 ...`
 ```
 
-*`doc` and `expiry` outputs above were captured from `aitls` M6 acceptance runs on `2026-12-05`
-(temp path shortened to `leaf.pem`). `ask` remains illustrative/pending until `M7`.*
+*`doc`, `expiry`, and `ask` outputs above come from `aitls` M6/M7 acceptance runs on `2026-12-05`
+(temp path shortened to `leaf.pem`).*
 
 ## Later roadmap (`M0`–`M3` inspection & TUI workbench)
 
@@ -88,16 +91,17 @@ artifact-reading phase (`R-10`); there is no decrypt button. See [ROADMAP.md](RO
 
 ## Status & Layout
 
-`M6` (`M6.0`–`M6.3`) ✅ verified (`sh hack/ci.sh` and `python3 -B hack/acceptance.py --phase M6`);
-`M7` and `M0`–`M3` remain pending skeletons. Delivery state lives in
-[docs/PHASES.md](docs/PHASES.md), proven by [hack/acceptance/phases.json](hack/acceptance/phases.json).
+`M6` (`M6.0`–`M6.3`) and optional `M7` (`M7.0`–`M7.2`) ✅ verified (`sh hack/ci.sh`,
+`python3 -B hack/acceptance.py --phase M6`, `--phase M7`); `M0`–`M3` remain pending skeletons.
+Delivery state lives in [docs/PHASES.md](docs/PHASES.md), proven by
+[hack/acceptance/phases.json](hack/acceptance/phases.json).
 
 | Path | What |
 |---|---|
-| `cmd/aitls/` | CLI entry point (`version`, `probe`, `doc`, `expiry`) + M6 end-to-end tests |
+| `cmd/aitls/` | CLI entry point (`version`, `probe`, `doc`, `expiry`, optional `ask`) + M6/M7 end-to-end tests |
 | `internal/companion/` | Companion rendering and orchestration over `github.com/ciphertls-io/core/bindings/go` |
-| `docs/` | `DESIGN.md`, `PHASES.md`, `findings-m6.md`, `decisions/`, `setup-review.md`, `user/` |
-| `hack/` | `ci.sh` (local commit gate), `check.sh` (privacy scrub), `acceptance.py`, `acceptance/m6.sh` |
+| `docs/` | `DESIGN.md`, `PHASES.md`, `findings-m6.md`, `findings-m7.md`, `decisions/`, `setup-review.md`, `user/` |
+| `hack/` | `ci.sh` (local commit gate), `check.sh` (privacy scrub), `acceptance.py`, `acceptance/{m6,m7}.sh` |
 
 ## Contributing
 

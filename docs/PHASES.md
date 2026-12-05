@@ -1,7 +1,7 @@
 ---
 repo: aitls
 schema: phases/v1
-current_phase: M7
+current_phase: M0
 updated: 2026-12-05
 updated_by: veronaimars
 phases:
@@ -61,34 +61,42 @@ phases:
             desc: "Replace hack/acceptance/m6.sh with real end-to-end proof; flip skeleton to false with evidence; publication remains a separate authorized action"
   - id: M7
     title: "Optional natural-language entry point (design \u00a75.3; core R15, R18)"
-    status: todo
+    status: done
+    completed: 2026-12-05
     depends_on: ["M6", "core:M7"]
     subphases:
       - id: M7.0
         title: "Spike \u2014 wire optional selection"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M7.0-d1
-            done: false
+            done: true
+            proof: "go.mod pins core 75f816e; docs/findings-m7.md records bounded-lexical-v1 coverage (certificate.expiry) and zero-NL compatibility against --no-default-features ciphertls-core"
             desc: "Record the selected router revision and task coverage from core M7; support installation and task execution with the adapter absent"
       - id: M7.1
         title: "NL interaction and comparison"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M7.1-d1
-            done: false
+            done: true
+            proof: "internal/companion/companion.go (RunAsk) + cmd/aitls/main.go (`aitls ask`) default to review-only (executed=false) and delegate explicit --execute through the M6 bridge; verified by TestAITLS_M7_AskReviewExecuteAndAbstain"
             desc: "Present matched task/input for review, clarification or unsupported status; execution remains explicit through the same core bridge"
         acceptance:
           - id: M7.1-a1
-            met: false
+            met: true
+            proof: "python3 -B hack/acceptance.py --phase M7 (PASS 2026-12-05)"
             check: "Ambiguous, negated and unsupported prompts cause no execution; model output cannot become a shell command; ordinary task selection still works; capture held-out accuracy, abstention, latency and upkeep comparison"
             method: e2e
       - id: M7.2
         title: "gate"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M7.2-d1
-            done: false
+            done: true
+            proof: "hack/acceptance/m7.sh + hack/acceptance/phases.json (skeleton: false); sh hack/ci.sh and python3 -B hack/acceptance.py --phase M7 PASS"
             desc: "Replace hack/acceptance/m7.sh with real consumer evidence; preserve the option to ship only the documentation companion"
   - id: M0
     title: "Walking skeleton — inspect one chain, one finding, one explanation cited for the execution release (design §7)"
