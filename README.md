@@ -23,10 +23,10 @@
 
 # aitls
 
-**Availability: scaffold; no working product release is claimed.** The examples below illustrate
-planned behavior. Start with the [current quickstart](docs/user/README.md),
-[limitations](docs/user/limitations.md), [setup gaps](docs/setup-review.md), and
-[design](docs/DESIGN.md).
+**Availability: `M6` deterministic companion CLI implemented and verified (`2026-12-05`, OpenSSL
+`4.1.0` & `4.1.1`); `M7` and `M0`–`M3` remain pending.** No public binary release is published yet.
+Start with the [M6 quickstart](docs/user/README.md), [M6 findings](docs/findings-m6.md),
+[limitations](docs/user/limitations.md), and [design](docs/DESIGN.md).
 
 **AITLS** (`ciphertls-io/aitls`, CLI `aitls`) is the AI-grounded companion and operator CLI for
 the real OpenSSL you already run — part of the **CipherTLS** (`ciphertls-io`) initiative.
@@ -47,29 +47,36 @@ command construction.
 
 Selected direction: [design §5.3](docs/DESIGN.md#53-companion-client),
 [core DR-008](https://github.com/ciphertls-io/core/blob/main/docs/decisions/DR-008-companion-first.md),
-and [core DR-009](https://github.com/ciphertls-io/core/blob/main/docs/decisions/DR-009-ciphertls-org-and-rename.md).
+[core DR-009](https://github.com/ciphertls-io/core/blob/main/docs/decisions/DR-009-ciphertls-org-and-rename.md),
+and [core DR-010](https://github.com/ciphertls-io/core/blob/main/docs/decisions/DR-010-rust-core-and-go-sdk.md).
 
 Maintainer: `veronaimars`. License: Apache-2.0.
 
-## A look (`v0.1` M6/M7 target — illustrative, not yet captured from a release)
+## A look (`M6` — captured output on macOS arm64, OpenSSL 4.1.1, `2026-12-05`)
 
 ```text
 $ aitls doc x509 -enddate --binary /opt/homebrew/bin/openssl
-OpenSSL 4.1.0 (23 Oct 2026) · doc/man1/openssl-x509.pod.in · OPTIONS / -enddate
+OpenSSL 4.1.1 · openssl-x509 · -enddate
+  =item B<-enddate>
+
   Prints out the expiry date of the certificate, that is the notAfter date.
-  source: openssl-4.1.0 (cached offline, checked 2026-11-24)
+source:    openssl-4.1.1@e6d19b7ea820 (openssl-x509:-enddate, sha256: 37a73615eb77, offline=true, checked=2026-12-05T14:48:00Z)
 
 $ aitls expiry leaf.pem --binary /opt/homebrew/bin/openssl
-plan:     /opt/homebrew/bin/openssl x509 -in leaf.pem -noout -enddate
-observed: notAfter=Nov 24 21:00:00 2027 GMT  (2027-11-24T21:00:00Z)
-verdict:  none (expiry observation only; not trust validation)
+binary:   /opt/homebrew/bin/openssl (OpenSSL 4.1.1)
+source:   openssl-4.1.1@e6d19b7ea820 openssl-x509:-enddate (offline=true, checked=2026-12-05T14:48:00Z)
+plan:     /opt/homebrew/bin/openssl x509 -in leaf.pem -noout -enddate (plan_sha256: f5ffb81be981)
+status:   completed (exit 0)
+observed: notAfter=Dec 31 23:59:59 2027 GMT (2027-12-31T23:59:59Z)
+verdict:  none (expiry observation only; not trust, hostname, or revocation validation)
 
-# Optional M7 (only if held-out evaluation beats the deterministic baseline):
+# Planned optional M7 (pending; only if held-out evaluation beats the deterministic baseline):
 $ aitls ask "when does leaf.pem expire?"
 matched:  certificate.expiry  { cert: "leaf.pem" }   (review plan before running; no shell argv from model)
 ```
 
-*Illustrative output only, not a captured run. Published examples must come from real M6/M7 runs.*
+*`doc` and `expiry` outputs above were captured from `aitls` M6 acceptance runs on `2026-12-05`
+(temp path shortened to `leaf.pem`). `ask` remains illustrative/pending until `M7`.*
 
 ## Later roadmap (`M0`–`M3` inspection & TUI workbench)
 
@@ -81,15 +88,16 @@ artifact-reading phase (`R-10`); there is no decrypt button. See [ROADMAP.md](RO
 
 ## Status & Layout
 
-Scaffold. Nothing runs yet. Delivery state lives in [docs/PHASES.md](docs/PHASES.md), proven by
-[hack/acceptance/phases.json](hack/acceptance/phases.json).
+`M6` (`M6.0`–`M6.3`) ✅ verified (`sh hack/ci.sh` and `python3 -B hack/acceptance.py --phase M6`);
+`M7` and `M0`–`M3` remain pending skeletons. Delivery state lives in
+[docs/PHASES.md](docs/PHASES.md), proven by [hack/acceptance/phases.json](hack/acceptance/phases.json).
 
 | Path | What |
 |---|---|
-| `cmd/aitls/` | CLI entry point (placeholder stub until M6.1) |
-| `internal/` | Companion CLI rendering (M6), optional NL client (M7), later parsers/graph/TUI (M0–M2) |
-| `docs/` | `DESIGN.md`, `PHASES.md`, `decisions/`, `setup-review.md`, `user/` |
-| `hack/` | `ci.sh` (local commit gate), `check.sh` (privacy scrub), `acceptance.py` |
+| `cmd/aitls/` | CLI entry point (`version`, `probe`, `doc`, `expiry`) + M6 end-to-end tests |
+| `internal/companion/` | Companion rendering and orchestration over `github.com/ciphertls-io/core/bindings/go` |
+| `docs/` | `DESIGN.md`, `PHASES.md`, `findings-m6.md`, `decisions/`, `setup-review.md`, `user/` |
+| `hack/` | `ci.sh` (local commit gate), `check.sh` (privacy scrub), `acceptance.py`, `acceptance/m6.sh` |
 
 ## Contributing
 
