@@ -1,36 +1,41 @@
-# Current quickstart and limitations
+# Quickstart and current scope (`M6` preview)
 
-Status: scaffold, checked 2026-11-12. The `aitls` entry point is a placeholder. The product
-commands illustrated in the README and design are targets, not a usable release.
+Status: **`M6` implemented and verified (`2026-12-05`)**; `M7` (optional NL) and `M0`–`M3` (chain inspection, trust graph, TUI panes, rule sets) remain pending. No public binary release or validated user demand is claimed yet.
 
-## What can be checked today
+## Prerequisites
 
-Install Go matching `go.mod` and Python 3.9 or newer, clone this repository and run:
+- Go `1.23+`
+- Built `ciphertls-core` binary from sibling `../core` (`cargo build -p ciphertls-cli`) or on `PATH` (or via `CIPHERTLS_CORE_BIN`)
+- An explicitly selected OpenSSL `4.1.0` or `4.1.1` executable (unlisted builds such as Apple LibreSSL fail closed)
+
+## Run the M6 companion CLI
+
+```sh
+# Build aitls
+go build -o ./bin/aitls ./cmd/aitls
+
+# Probe your explicitly selected OpenSSL binary
+./bin/aitls probe --binary /opt/homebrew/bin/openssl
+
+# Look up release-pinned OpenSSL documentation offline
+./bin/aitls doc x509 -enddate --binary /opt/homebrew/bin/openssl
+
+# Review the execution plan, then inspect a disposable PEM certificate's expiry
+./bin/aitls expiry leaf.pem --binary /opt/homebrew/bin/openssl --plan-only
+./bin/aitls expiry leaf.pem --binary /opt/homebrew/bin/openssl
+```
+
+Add `--json` to any subcommand for canonical machine-readable output (`aitls-version/v1`, `host-probe/v1`, `reference-lookup/v1`, `companion-plan/v1`, `companion-result/v1`).
+
+## Verify the repository gates
 
 ```sh
 sh hack/ci.sh
-python3 hack/acceptance.py --phase M6
+python3 -B hack/acceptance.py --phase M6
 ```
-
-The first command checks the development baseline. The second must fail while M6 remains a
-skeleton. Its failure is an honest availability signal; it is not an installation fix.
-
-## First usable path being built
-
-Select the existing OpenSSL executable explicitly, resolve an applicable reference pack, and
-request `certificate.expiry` for a disposable local PEM certificate. Review the argument list,
-execute explicitly, and receive its expiry plus the matching source. This is an observation,
-not certificate trust validation. Offline lookup retains its snapshot and shows freshness.
-
-M6 must work without NL or an external source service. M7 evaluates optional natural-language
-task selection after that path works. Product commands and install artifacts are not available yet.
-
-See [design](../DESIGN.md), [phases](../PHASES.md) and [setup review](../setup-review.md).
-The release must provide exact dependencies, installation, expected outputs and a tested clean
-checkout before this becomes a runnable tutorial.
 
 ## Limits
 
-No completed M6, released SDK/pack, working product or user validation is claimed. Exact supported
-builds and source mapping must be established in core M6.0. Later chain, container and workbench
-scope retains its existing phase IDs. See the companion design and DR-008 in core.
+- Only `certificate.expiry` is executable at `M6`. Expiry output is an observation (`verdict: none`), never chain trust, hostname, or revocation validation.
+- Private keys, oversized files (`> 64 KiB`), stale plans, and unsupported OpenSSL/LibreSSL builds are rejected fail-closed with zero key bytes echoed.
+- See [findings-m6.md](../findings-m6.md), [limitations.md](limitations.md), [DESIGN.md](../DESIGN.md), and [PHASES.md](../PHASES.md).

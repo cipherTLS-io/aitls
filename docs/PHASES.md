@@ -1,52 +1,63 @@
 ---
 repo: aitls
 schema: phases/v1
-current_phase: M6
-updated: 2026-11-12
+current_phase: M7
+updated: 2026-12-05
 updated_by: veronaimars
 phases:
   - id: M6
     title: "Companion CLI and first-use preview (design \u00a75.3; core R12\u2013R18)"
-    status: todo
+    status: done
+    completed: 2026-12-05
     depends_on: ["core:M6"]
     subphases:
       - id: M6.0
         title: "Spike \u2014 consume the core contract"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M6.0-d1
-            done: false
+            done: true
+            proof: "go.mod pins github.com/ciphertls-io/core/bindings/go v0.0.0-20261204084028-7ae209371542; docs/findings-m6.md records OpenSSL 4.1.0 + 4.1.1 packs, LibreSSL fail-closed probe, and zero-NL execution"
             desc: "Record exact core revision, source/workflow pack versions, supported build and install method in docs/findings-m6.md; exercise without an NL runtime"
       - id: M6.1
         title: "Reference and expiry task"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M6.1-d1
-            done: false
+            done: true
+            proof: "internal/companion/companion.go + cmd/aitls/main.go delegate 100% to core Go SDK; verified by TestAITLS_M6_DocAndProbe and TestAITLS_M6_ExpiryPlanRunAndGuards"
             desc: "Wire reference lookup and certificate.expiry to core; show selected executable/release, matching citation, plan and explicit execution result; no duplicate command logic"
         acceptance:
           - id: M6.1-a1
-            met: false
+            met: true
+            proof: "python3 -B hack/acceptance.py --phase M6 (PASS 2026-12-05)"
             check: "Fresh checkout/install completes reference lookup and read-only expiry on a disposable certificate; stale/offline/unknown source, malformed input and changed plan are visible; expiry is never displayed as trust validation"
             method: e2e
       - id: M6.2
         title: "Preview and maintenance comparison"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M6.2-d1
-            done: false
+            done: true
+            proof: "docs/findings-m6.md + docs/user/README.md record real captured outputs, the live OpenSSL 4.1.0->4.1.1 drift event (0 false alerts), comparison table, and honest keep/revise recommendation"
             desc: "Publishable preview instructions use captured output and exact pins; measure setup, repeat task, update review, false alerts and adapter upkeep against direct OpenSSL plus manual lookup"
         acceptance:
           - id: M6.2-a1
-            met: false
+            met: true
+            proof: "docs/findings-m6.md + python3 -B hack/acceptance.py --phase M6 (PASS 2026-12-05)"
             check: "A reader follows the rendered first-use path; record observed correctness and maintenance effort and a keep/revise/drop recommendation without claiming validated demand from a demo"
             method: e2e
       - id: M6.3
         title: "gate"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M6.3-d1
-            done: false
+            done: true
+            proof: "hack/acceptance/m6.sh + hack/acceptance/phases.json (skeleton: false); sh hack/ci.sh and python3 -B hack/acceptance.py --phase M6 PASS on macOS arm64 against OpenSSL 4.1.1 + LibreSSL 3.3.6"
             desc: "Replace hack/acceptance/m6.sh with real end-to-end proof; flip skeleton to false with evidence; publication remains a separate authorized action"
   - id: M7
     title: "Optional natural-language entry point (design \u00a75.3; core R15, R18)"
