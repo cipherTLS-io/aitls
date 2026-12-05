@@ -20,7 +20,7 @@ import (
 
 const (
 	CLIVersion       = "0.1.0-dev"
-	PinnedCoreCommit = "7ae2093"
+	PinnedCoreCommit = "75f816e"
 )
 
 // Options configures how the companion locates ciphertls-core and its reference packs.
@@ -368,4 +368,124 @@ func shortHash(h string) string {
 		return h[:12]
 	}
 	return h
+}
+
+// AskRequest configures an optional M7 bounded natural-language routing request.
+type AskRequest struct {
+	Query   string
+	Router  string
+	Binary  string
+	Execute bool
+	JSON    bool
+}
+
+// AskReport bundles the M7 NL proposal with an optional reviewed plan or execution result.
+type AskReport struct {
+	Schema   string                     `json:"schema"`
+	Route    *ciphertls.NLRoute         `json:"route"`
+	Executed bool                       `json:"executed"`
+	Plan     *ciphertls.CompanionPlan   `json:"plan,omitempty"`
+	Result   *ciphertls.CompanionResult `json:"result,omitempty"`
+}
+
+// RunAsk routes a plain-language request through core's opt-in NL adapter.
+// By default it NEVER executes OpenSSL; execution happens only when Execute is true,
+// Route.Status == "matched", and the ordinary M6 bridge validates the plan and binary.
+func (a *App) RunAsk(ctx context.Context, req AskRequest) int {
+	route, raw, err := a.client.RouteNL(ctx, req.Query, req.Router)
+	if err != nil {
+		fmt.Fprintf(a.stderr, "aitls ask: optional NL adapter unavailable or failed: %v\n", err)
+		fmt.Fprintf(a.stderr, "hint: ordinary deterministic commands (`aitls doc`, `aitls expiry`) remain available without NL\n")
+		return 1
+	}
+	if strings.Contains(string(raw), `"argv"`) {
+		fmt.Fprintln(a.stderr, "aitls ask: rejected invalid NL response containing raw argv")
+		return 1
+	}
+
+	report := AskReport{
+		Schema:   "aitls-ask/v1",
+		Route:    route,
+		Executed: false,
+	}
+
+	if route.Status != "matched" {
+		if req.JSON {
+			_ = a.writeJSON(report)
+		} else {
+			fmt.Fprintf(a.stderr, "status:  %s\n", route.Status)
+			fmt.Fprintf(a.stderr, "reason:  %s\n", route.Reason)
+			if route.ReferenceHint != "" {
+				fmt.Fprintf(a.stderr, "hint:    try documentation lookup for %s (no command executed)\n", route.ReferenceHint)
+			}
+		}
+		return 1
+	}
+
+	if req.Execute {
+		if req.Binary == "" {
+			fmt.Fprintln(a.stderr, "aitls ask: --execute requires --binary <openssl-path>")
+			return 2
+		}
+		plan, err := a.client.PlanExpiry(ctx, req.Binary, route.Slots.CertPath)
+		if err != nil {
+			fmt.Fprintf(a.stderr, "aitls ask: plan failed: %v\n", err)
+			return 1
+		}
+		report.Plan = plan
+		if plan.Error != "" {
+			if req.JSON {
+				_ = a.writeJSON(report)
+			} else {
+				fmt.Fprintf(a.stderr, "plan error: %s\n", plan.Error)
+			}
+			return 1
+		}
+		res, resRaw, err := a.client.RunTask(ctx, route.TaskID, req.Binary, route.Slots.CertPath, plan.PlanSHA256)
+		if err != nil {
+			fmt.Fprintf(a.stderr, "aitls ask: execute failed: %v\n", err)
+			return 1
+		}
+		if _, err := ciphertls.DecodeCompanionResult(resRaw); err != nil {
+			fmt.Fprintf(a.stderr, "aitls ask: %v\n", err)
+			return 1
+		}
+		report.Executed = true
+		report.Result = res
+		if req.JSON {
+			if rc := a.writeJSON(report); rc != 0 {
+				return rc
+			}
+		} else {
+			fmt.Fprintf(a.stdout, "matched:  %s { cert_path: %q } (router: %s)\n", route.TaskID, route.Slots.CertPath, route.Router)
+			renderExpiryHuman(a.stdout, a.stderr, res)
+		}
+		if res.Execution.Status != "completed" {
+			return 1
+		}
+		return 0
+	}
+
+	// Default review-only mode: optionally prepare the plan if --binary was provided, NEVER execute.
+	if req.Binary != "" {
+		plan, err := a.client.PlanExpiry(ctx, req.Binary, route.Slots.CertPath)
+		if err == nil {
+			report.Plan = plan
+		}
+	}
+	if req.JSON {
+		return a.writeJSON(report)
+	}
+	fmt.Fprintf(a.stdout, "matched:  %s { cert_path: %q } (router: %s, diagnostic: %s)\n",
+		route.TaskID, route.Slots.CertPath, route.Router, route.ConfidenceDiagnostic)
+	if report.Plan != nil && report.Plan.Error == "" {
+		fmt.Fprintf(a.stdout, "plan:     %s (plan_sha256: %s)\n",
+			strings.Join(report.Plan.Provenance.Argv, " "), shortHash(report.Plan.PlanSHA256))
+		fmt.Fprintf(a.stdout, "next:     not executed; review plan then run `aitls expiry %s --binary %s --plan-sha256 %s`\n",
+			route.Slots.CertPath, req.Binary, report.Plan.PlanSHA256)
+	} else {
+		fmt.Fprintf(a.stdout, "next:     not executed; run `aitls expiry %s --binary <openssl-path>` (or pass --binary and --execute)\n",
+			route.Slots.CertPath)
+	}
+	return 0
 }

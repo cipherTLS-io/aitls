@@ -13,16 +13,16 @@ import (
 	"github.com/ciphertls-io/aitls/internal/companion"
 )
 
-const usage = `aitls — CipherTLS deterministic companion CLI for real OpenSSL (M6)
+const usage = `aitls — CipherTLS deterministic companion CLI for real OpenSSL (M6/M7)
 
 Usage:
   aitls version [--core-bin <path>] [--json]
   aitls probe --binary <openssl-path> [--core-bin <path>] [--packs <dir>] [--json]
   aitls doc <page> <section> (--binary <openssl-path> | --impl <name> --version <ver>) [--core-bin <path>] [--packs <dir>] [--json]
   aitls expiry <cert.pem> --binary <openssl-path> [--plan-only | --plan-sha256 <sha>] [--core-bin <path>] [--packs <dir>] [--json]
+  aitls ask <request> [--binary <openssl-path>] [--execute] [--router baseline|candidate] [--core-bin <path>] [--packs <dir>] [--json]
 
 Planned later milestones (see docs/PHASES.md):
-  ask <request>                optional bounded NL task selection (M7)
   inspect <artifact>...        chain inspection and findings (M0)
   explain <field|option>       execution-release explanation (M0)
   check --rules <set> <dir>    named policy rule sets (M3)
@@ -264,6 +264,74 @@ func run(args []string, stdout, stderr io.Writer) int {
 			PlanOnly:   planOnly,
 			PlanSHA256: planSHA,
 			JSON:       jsonMode,
+		})
+
+	case "ask":
+		var binary, router, coreBin, packsDir string
+		var execute, jsonMode bool
+		var positional []string
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--binary":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls ask: --binary requires a value")
+					return 2
+				}
+				binary = rest[i]
+			case "--router":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls ask: --router requires a value")
+					return 2
+				}
+				router = rest[i]
+			case "--execute":
+				execute = true
+			case "--core-bin":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls ask: --core-bin requires a value")
+					return 2
+				}
+				coreBin = rest[i]
+			case "--packs":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls ask: --packs requires a value")
+					return 2
+				}
+				packsDir = rest[i]
+			case "--json":
+				jsonMode = true
+			default:
+				if strings.HasPrefix(rest[i], "--") {
+					fmt.Fprintf(stderr, "aitls ask: unknown flag %q\n", rest[i])
+					return 2
+				}
+				positional = append(positional, rest[i])
+			}
+		}
+		query := strings.TrimSpace(strings.Join(positional, " "))
+		if query == "" {
+			fmt.Fprintln(stderr, "aitls ask: request text is required (e.g. aitls ask \"when does leaf.pem expire?\")")
+			return 2
+		}
+		if execute && binary == "" {
+			fmt.Fprintln(stderr, "aitls ask: --execute requires --binary <openssl-path>")
+			return 2
+		}
+		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, PacksDir: packsDir, Stdout: stdout, Stderr: stderr})
+		if err != nil {
+			fmt.Fprintf(stderr, "aitls: %v\n", err)
+			return 1
+		}
+		return app.RunAsk(ctx, companion.AskRequest{
+			Query:   query,
+			Router:  router,
+			Binary:  binary,
+			Execute: execute,
+			JSON:    jsonMode,
 		})
 
 	default:

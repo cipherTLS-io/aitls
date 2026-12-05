@@ -279,3 +279,54 @@ func TestAITLS_M6_ExpiryPlanRunAndGuards(t *testing.T) {
 		t.Fatalf("expected offline doc with visible refresh warning, rc=%d stdout=%s stderr=%s", rc, out.String(), errBuf.String())
 	}
 }
+
+func TestAITLS_M7_AskReviewExecuteAndAbstain(t *testing.T) {
+	opensslBin := requireOpenSSL410(t)
+	coreBin, packsDir := resolveTestCore(t)
+	fx := makeCertFixtures(t, opensslBin)
+
+	// 1. Default `aitls ask` matches and shows plan review WITHOUT executing OpenSSL
+	var out, errBuf bytes.Buffer
+	rc := run([]string{"ask", "when does " + fx.validPEM + " expire?", "--binary", opensslBin, "--core-bin", coreBin, "--packs", packsDir, "--json"}, &out, &errBuf)
+	if rc != 0 {
+		t.Fatalf("ask review rc=%d stderr=%s", rc, errBuf.String())
+	}
+	if !strings.Contains(out.String(), `"schema":"aitls-ask/v1"`) ||
+		!strings.Contains(out.String(), `"executed":false`) ||
+		!strings.Contains(out.String(), `"task_id":"certificate.expiry"`) {
+		t.Fatalf("expected review-only matched ask json, got: %s", out.String())
+	}
+
+	// 2. Explicit `--execute` runs through the ordinary M6 bridge and returns expiry observation with verdict=none
+	out.Reset()
+	errBuf.Reset()
+	rc = run([]string{"ask", "check expiration of " + fx.validPEM, "--binary", opensslBin, "--execute", "--core-bin", coreBin, "--packs", packsDir}, &out, &errBuf)
+	if rc != 0 {
+		t.Fatalf("ask --execute rc=%d stderr=%s", rc, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "2027-12-31T23:59:59Z") || !strings.Contains(out.String(), "verdict:  none") {
+		t.Fatalf("unexpected ask --execute output:\n%s", out.String())
+	}
+
+	// 3. Ambiguous, negated, trust-conflating, and injection prompts NEVER execute even with --execute
+	blocked := []struct {
+		query      string
+		wantStatus string
+	}{
+		{"check certificate expiry", "clarify"},
+		{"do not check expiry of " + fx.validPEM, "clarify"},
+		{"is " + fx.validPEM + " trusted and valid?", "unsupported"},
+		{"check expiry of " + fx.validPEM + "; rm -rf /", "unsupported"},
+	}
+	for _, tc := range blocked {
+		out.Reset()
+		errBuf.Reset()
+		rc = run([]string{"ask", tc.query, "--binary", opensslBin, "--execute", "--core-bin", coreBin, "--packs", packsDir, "--json"}, &out, &errBuf)
+		if rc == 0 {
+			t.Fatalf("ask(%q) MUST NOT succeed, stdout=%s", tc.query, out.String())
+		}
+		if !strings.Contains(out.String(), `"executed":false`) || !strings.Contains(out.String(), `"status":"`+tc.wantStatus+`"`) {
+			t.Fatalf("ask(%q) expected executed=false status=%s, got stdout=%s stderr=%s", tc.query, tc.wantStatus, out.String(), errBuf.String())
+		}
+	}
+}
