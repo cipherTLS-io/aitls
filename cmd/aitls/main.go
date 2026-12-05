@@ -17,7 +17,8 @@ const usage = `aitls — CipherTLS deterministic companion CLI for real OpenSSL 
 
 Usage:
   aitls version [--core-bin <path>] [--json]
-  aitls probe --binary <openssl-path> [--core-bin <path>] [--packs <dir>] [--json]
+  aitls probe (--binary <openssl-path> | --all) [--core-bin <path>] [--packs <dir>] [--json]
+  aitls diff <from-ver> <to-ver> <page> [--corpus <dir>] [--core-bin <path>] [--json]
   aitls doc <page> <section> (--binary <openssl-path> | --impl <name> --version <ver>) [--core-bin <path>] [--packs <dir>] [--json]
   aitls expiry <cert.pem> --binary <openssl-path> [--plan-only | --plan-sha256 <sha>] [--core-bin <path>] [--packs <dir>] [--json]
   aitls ask <request> [--binary <openssl-path>] [--execute] [--router baseline|candidate] [--core-bin <path>] [--packs <dir>] [--json]
@@ -71,7 +72,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	case "probe":
 		var binary, coreBin, packsDir string
-		var jsonMode bool
+		var allMode, jsonMode bool
 		for i := 0; i < len(rest); i++ {
 			switch rest[i] {
 			case "--binary":
@@ -81,6 +82,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 					return 2
 				}
 				binary = rest[i]
+			case "--all":
+				allMode = true
 			case "--core-bin":
 				i++
 				if i >= len(rest) {
@@ -102,16 +105,56 @@ func run(args []string, stdout, stderr io.Writer) int {
 				return 2
 			}
 		}
-		if binary == "" {
-			fmt.Fprintln(stderr, "aitls probe: --binary <openssl-path> is required")
-			return 2
-		}
 		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, PacksDir: packsDir, Stdout: stdout, Stderr: stderr})
 		if err != nil {
 			fmt.Fprintf(stderr, "aitls: %v\n", err)
 			return 1
 		}
+		if allMode || binary == "" {
+			return app.RunProbeAll(ctx, jsonMode)
+		}
 		return app.RunProbe(ctx, binary, jsonMode)
+
+	case "diff":
+		var corpusDir, coreBin string
+		var jsonMode bool
+		var positional []string
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--corpus":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls diff: --corpus requires a value")
+					return 2
+				}
+				corpusDir = rest[i]
+			case "--core-bin":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls diff: --core-bin requires a value")
+					return 2
+				}
+				coreBin = rest[i]
+			case "--json":
+				jsonMode = true
+			default:
+				if strings.HasPrefix(rest[i], "--") {
+					fmt.Fprintf(stderr, "aitls diff: unknown flag %q\n", rest[i])
+					return 2
+				}
+				positional = append(positional, rest[i])
+			}
+		}
+		if len(positional) != 3 {
+			fmt.Fprintln(stderr, "aitls diff: expected <from-ver> <to-ver> <page> (e.g. aitls diff 3.5 4.1 openssl-req)")
+			return 2
+		}
+		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, Stdout: stdout, Stderr: stderr})
+		if err != nil {
+			fmt.Fprintf(stderr, "aitls: %v\n", err)
+			return 1
+		}
+		return app.RunCorpusDiff(ctx, positional[0], positional[1], positional[2], corpusDir, jsonMode)
 
 	case "doc":
 		var binary, implName, version, coreBin, packsDir string

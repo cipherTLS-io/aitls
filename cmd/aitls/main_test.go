@@ -330,3 +330,30 @@ func TestAITLS_M7_AskReviewExecuteAndAbstain(t *testing.T) {
 		}
 	}
 }
+
+func TestAITLS_M0_ProbeAllAndCorpusDiff(t *testing.T) {
+	coreBin, _ := resolveTestCore(t)
+	corpusDir := filepath.Join("..", "..", "..", "core", "corpus")
+	if _, err := os.Stat(corpusDir); err != nil {
+		t.Skip("sibling ../core/corpus not present")
+	}
+
+	var out, errBuf bytes.Buffer
+	rc := run([]string{"probe", "--all", "--core-bin", coreBin}, &out, &errBuf)
+	if rc != 0 {
+		t.Fatalf("probe --all rc=%d stderr=%s", rc, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "binaries:") || !strings.Contains(out.String(), "consumers:") {
+		t.Fatalf("unexpected probe --all output:\n%s", out.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	rc = run([]string{"diff", "3.5", "4.1", "openssl-req", "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
+	if rc != 0 {
+		t.Fatalf("diff rc=%d stderr=%s", rc, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "-keygen_engine") || !strings.Contains(out.String(), "openssl-3.5.9") {
+		t.Fatalf("unexpected diff output:\n%s", out.String())
+	}
+}

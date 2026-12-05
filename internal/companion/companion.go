@@ -20,7 +20,7 @@ import (
 
 const (
 	CLIVersion       = "0.1.0-dev"
-	PinnedCoreCommit = "75f816e"
+	PinnedCoreCommit = "8bae9c2"
 )
 
 // Options configures how the companion locates ciphertls-core and its reference packs.
@@ -488,4 +488,93 @@ func (a *App) RunAsk(ctx context.Context, req AskRequest) int {
 			route.Slots.CertPath)
 	}
 	return 0
+}
+
+// RunProbeAll runs core's M0.4 multi-stack host probe and renders binaries, consumers, and factual mismatches.
+func (a *App) RunProbeAll(ctx context.Context, jsonMode bool) int {
+	stack, err := a.client.ProbeStack(ctx)
+	if err != nil {
+		fmt.Fprintf(a.stderr, "aitls probe --all: %v\n", err)
+		return 1
+	}
+	if jsonMode {
+		return a.writeJSON(stack)
+	}
+	fmt.Fprintf(a.stdout, "os:         %s/%s\n", stack.OS.Name, stack.OS.Arch)
+	fmt.Fprintln(a.stdout, "binaries:")
+	for _, b := range stack.Binaries {
+		fmt.Fprintf(a.stdout, "  [path#%d] %s -> %s %s (providers: %v)\n",
+			b.OnPath, b.Path, b.Impl, b.Version, b.Providers)
+	}
+	fmt.Fprintln(a.stdout, "consumers:")
+	for _, c := range stack.Consumers {
+		fmt.Fprintf(a.stdout, "  %s -> %s %s (via %s)\n", c.Name, c.Impl, c.Version, c.How)
+	}
+	if len(stack.EnvOverrides) > 0 {
+		fmt.Fprintf(a.stdout, "env_flags:  %s\n", strings.Join(stack.EnvOverrides, ", "))
+	}
+	if len(stack.Mismatches) == 0 {
+		fmt.Fprintln(a.stdout, "mismatches: none")
+	} else {
+		fmt.Fprintf(a.stdout, "mismatches (%d):\n", len(stack.Mismatches))
+		for _, mm := range stack.Mismatches {
+			fmt.Fprintf(a.stdout, "  [%s] %s\n", mm.Kind, mm.Detail)
+		}
+	}
+	return 0
+}
+
+// RunCorpusDiff diffs manual options between two pinned OpenSSL corpus releases via core.
+func (a *App) RunCorpusDiff(ctx context.Context, fromVer, toVer, page, corpusDir string, jsonMode bool) int {
+	if strings.TrimSpace(corpusDir) == "" {
+		corpusDir = resolveCorpusDir()
+	}
+	diff, err := a.client.CorpusDiff(ctx, fromVer, toVer, page, corpusDir)
+	if err != nil {
+		fmt.Fprintf(a.stderr, "aitls diff: %v\n", err)
+		return 1
+	}
+	if jsonMode {
+		return a.writeJSON(diff)
+	}
+	fmt.Fprintf(a.stdout, "%s: %s (%s) -> %s (%s)\n",
+		diff.Page, diff.FromTag, shortHash(diff.FromCommit), diff.ToTag, shortHash(diff.ToCommit))
+	addedNames := make([]string, 0, len(diff.Added))
+	for _, o := range diff.Added {
+		addedNames = append(addedNames, o.Name)
+	}
+	removedNames := make([]string, 0, len(diff.Removed))
+	for _, o := range diff.Removed {
+		removedNames = append(removedNames, o.Name)
+	}
+	changedNames := make([]string, 0, len(diff.Changed))
+	for _, o := range diff.Changed {
+		changedNames = append(changedNames, o.Name)
+	}
+	fmt.Fprintf(a.stdout, "  added (%d):   %s\n", len(addedNames), strings.Join(addedNames, ", "))
+	fmt.Fprintf(a.stdout, "  removed (%d): %s\n", len(removedNames), strings.Join(removedNames, ", "))
+	fmt.Fprintf(a.stdout, "  changed (%d): %s\n", len(changedNames), strings.Join(changedNames, ", "))
+	fmt.Fprintf(a.stdout, "  unchanged:    %d\n", diff.UnchangedCount)
+	return 0
+}
+
+func resolveCorpusDir() string {
+	if envDir := strings.TrimSpace(os.Getenv("CIPHERTLS_CORPUS_DIR")); envDir != "" {
+		return envDir
+	}
+	if wd, err := os.Getwd(); err == nil {
+		dir := wd
+		for i := 0; i < 4; i++ {
+			cand := filepath.Join(dir, "core", "corpus")
+			if info, err := os.Stat(cand); err == nil && info.IsDir() {
+				return cand
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+	}
+	return ""
 }
