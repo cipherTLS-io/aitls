@@ -1,27 +1,273 @@
 // Command aitls is the AITLS companion and operator CLI for real OpenSSL.
-// Subcommands arrive with the phases in docs/PHASES.md.
+// M6 provides deterministic release-pinned documentation lookup and read-only
+// certificate expiry inspection via ciphertls-core without any NL runtime.
 package main
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"os"
+	"strings"
+
+	"github.com/ciphertls-io/aitls/internal/companion"
 )
 
-const usage = `aitls — CipherTLS AI-grounded OpenSSL companion and inspector (scaffold; nothing runs yet)
+const usage = `aitls — CipherTLS deterministic companion CLI for real OpenSSL (M6)
 
-planned:
-  doc <page|option>            applicable release-pinned OpenSSL reference (M6)
-  expiry <cert.pem>            read-only certificate expiry via selected OpenSSL binary (M6)
-  ask <request>                optional NL task selection over reviewed tasks (M7)
-  inspect <artifact>...        parsed fields, raw bytes, findings from core checks (M0)
-  explain <field|option>       manual section for the execution OpenSSL release (M0)
-  check --rules <set> <dir>    findings against a named rule set (M3)
-  (no arguments)               operator workbench: panes, command line, cases (M2)
+Usage:
+  aitls version [--core-bin <path>] [--json]
+  aitls probe --binary <openssl-path> [--core-bin <path>] [--packs <dir>] [--json]
+  aitls doc <page> <section> (--binary <openssl-path> | --impl <name> --version <ver>) [--core-bin <path>] [--packs <dir>] [--json]
+  aitls expiry <cert.pem> --binary <openssl-path> [--plan-only | --plan-sha256 <sha>] [--core-bin <path>] [--packs <dir>] [--json]
+
+Planned later milestones (see docs/PHASES.md):
+  ask <request>                optional bounded NL task selection (M7)
+  inspect <artifact>...        chain inspection and findings (M0)
+  explain <field|option>       execution-release explanation (M0)
+  check --rules <set> <dir>    named policy rule sets (M3)
 `
 
 func main() {
-	fmt.Fprint(os.Stderr, usage)
-	if len(os.Args) > 1 {
-		os.Exit(2)
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
+		fmt.Fprint(stdout, usage)
+		return 0
+	}
+
+	sub := args[0]
+	rest := args[1:]
+	ctx := context.Background()
+
+	switch sub {
+	case "version":
+		var coreBin string
+		var jsonMode bool
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--core-bin":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls version: --core-bin requires a value")
+					return 2
+				}
+				coreBin = rest[i]
+			case "--json":
+				jsonMode = true
+			default:
+				fmt.Fprintf(stderr, "aitls version: unknown argument %q\n", rest[i])
+				return 2
+			}
+		}
+		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, Stdout: stdout, Stderr: stderr})
+		if err != nil {
+			fmt.Fprintf(stderr, "aitls: %v\n", err)
+			return 1
+		}
+		return app.RunVersion(ctx, jsonMode)
+
+	case "probe":
+		var binary, coreBin, packsDir string
+		var jsonMode bool
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--binary":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls probe: --binary requires a value")
+					return 2
+				}
+				binary = rest[i]
+			case "--core-bin":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls probe: --core-bin requires a value")
+					return 2
+				}
+				coreBin = rest[i]
+			case "--packs":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls probe: --packs requires a value")
+					return 2
+				}
+				packsDir = rest[i]
+			case "--json":
+				jsonMode = true
+			default:
+				fmt.Fprintf(stderr, "aitls probe: unknown argument %q\n", rest[i])
+				return 2
+			}
+		}
+		if binary == "" {
+			fmt.Fprintln(stderr, "aitls probe: --binary <openssl-path> is required")
+			return 2
+		}
+		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, PacksDir: packsDir, Stdout: stdout, Stderr: stderr})
+		if err != nil {
+			fmt.Fprintf(stderr, "aitls: %v\n", err)
+			return 1
+		}
+		return app.RunProbe(ctx, binary, jsonMode)
+
+	case "doc":
+		var binary, implName, version, coreBin, packsDir string
+		var jsonMode bool
+		var positional []string
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--binary":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls doc: --binary requires a value")
+					return 2
+				}
+				binary = rest[i]
+			case "--impl":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls doc: --impl requires a value")
+					return 2
+				}
+				implName = rest[i]
+			case "--version":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls doc: --version requires a value")
+					return 2
+				}
+				version = rest[i]
+			case "--core-bin":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls doc: --core-bin requires a value")
+					return 2
+				}
+				coreBin = rest[i]
+			case "--packs":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls doc: --packs requires a value")
+					return 2
+				}
+				packsDir = rest[i]
+			case "--json":
+				jsonMode = true
+			default:
+				if strings.HasPrefix(rest[i], "--") {
+					fmt.Fprintf(stderr, "aitls doc: unknown flag %q\n", rest[i])
+					return 2
+				}
+				positional = append(positional, rest[i])
+			}
+		}
+		if len(positional) != 2 {
+			fmt.Fprintln(stderr, "aitls doc: expected <page> <section> (e.g. aitls doc x509 -enddate --binary /opt/homebrew/bin/openssl)")
+			return 2
+		}
+		if binary == "" && (implName == "" || version == "") {
+			fmt.Fprintln(stderr, "aitls doc: specify --binary <path> or --impl <name> --version <ver>")
+			return 2
+		}
+		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, PacksDir: packsDir, Stdout: stdout, Stderr: stderr})
+		if err != nil {
+			fmt.Fprintf(stderr, "aitls: %v\n", err)
+			return 1
+		}
+		return app.RunDoc(ctx, companion.DocRequest{
+			Binary:  binary,
+			Impl:    implName,
+			Version: version,
+			Page:    positional[0],
+			Section: positional[1],
+			JSON:    jsonMode,
+		})
+
+	case "expiry":
+		var binary, certPath, planSHA, coreBin, packsDir string
+		var planOnly, jsonMode bool
+		var positional []string
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--binary":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls expiry: --binary requires a value")
+					return 2
+				}
+				binary = rest[i]
+			case "--cert":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls expiry: --cert requires a value")
+					return 2
+				}
+				certPath = rest[i]
+			case "--plan-only":
+				planOnly = true
+			case "--plan-sha256":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls expiry: --plan-sha256 requires a value")
+					return 2
+				}
+				planSHA = rest[i]
+			case "--core-bin":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls expiry: --core-bin requires a value")
+					return 2
+				}
+				coreBin = rest[i]
+			case "--packs":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls expiry: --packs requires a value")
+					return 2
+				}
+				packsDir = rest[i]
+			case "--json":
+				jsonMode = true
+			default:
+				if strings.HasPrefix(rest[i], "--") {
+					fmt.Fprintf(stderr, "aitls expiry: unknown flag %q\n", rest[i])
+					return 2
+				}
+				positional = append(positional, rest[i])
+			}
+		}
+		if certPath == "" && len(positional) == 1 {
+			certPath = positional[0]
+		} else if len(positional) > 1 || (certPath != "" && len(positional) > 0) {
+			fmt.Fprintln(stderr, "aitls expiry: expected exactly one certificate path")
+			return 2
+		}
+		if certPath == "" || binary == "" {
+			fmt.Fprintln(stderr, "aitls expiry: certificate path and --binary <openssl-path> are required")
+			return 2
+		}
+		if planOnly && planSHA != "" {
+			fmt.Fprintln(stderr, "aitls expiry: --plan-only and --plan-sha256 are mutually exclusive")
+			return 2
+		}
+		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, PacksDir: packsDir, Stdout: stdout, Stderr: stderr})
+		if err != nil {
+			fmt.Fprintf(stderr, "aitls: %v\n", err)
+			return 1
+		}
+		return app.RunExpiry(ctx, companion.ExpiryRequest{
+			Binary:     binary,
+			CertPath:   certPath,
+			PlanOnly:   planOnly,
+			PlanSHA256: planSHA,
+			JSON:       jsonMode,
+		})
+
+	default:
+		fmt.Fprintf(stderr, "aitls: unknown command %q\n\n%s", sub, usage)
+		return 2
 	}
 }
