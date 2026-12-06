@@ -1,7 +1,7 @@
 ---
 repo: aitls
 schema: phases/v1
-current_phase: M0
+current_phase: M1
 updated: 2026-12-05
 updated_by: veronaimars
 phases:
@@ -100,48 +100,60 @@ phases:
             desc: "Replace hack/acceptance/m7.sh with real consumer evidence; preserve the option to ship only the documentation companion"
   - id: M0
     title: "Walking skeleton — inspect one chain, one finding, one explanation cited for the execution release (design §7)"
-    status: todo
+    status: done
+    completed: 2026-12-05
     depends_on: [M6, "core:M0"]
     subphases:
       - id: M0.0
         title: "Spike — parse one certificate, distinguish execution and host release, fetch the matching section (design §4, §5.0)"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M0.0-d1
-            done: false
+            done: true
+            proof: "docs/findings-m0.md records Go stdlib crypto/x509 parser, core ProbeStack/CheckChain/ExplainFromResult API pin (1e658f7), and host-vs-execution release separation"
             desc: "docs/findings-m0.md records the parser choice, how the release is detected, and what the core API must expose"
       - id: M0.1
         title: "Inspect (design §4, §5.1)"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M0.1-d1
-            done: false
+            done: true
+            proof: "internal/companion/inspect.go + cmd/aitls/main.go (`aitls inspect`) verified by TestAITLS_M0_InspectAndExplain and hack/acceptance/m0.sh"
             desc: "`aitls inspect leaf.pem int.pem root.pem` prints subject, issuer, validity, key type and extensions for each, then the findings the core's correctness checks return for the set"
           - id: M0.1-d2
-            done: false
+            done: true
+            proof: "`aitls inspect` prints core ProbeStack identity and mismatches first before certificate metadata and chain findings"
             desc: "the stack identity from the core's host probe is printed first, and a mismatch between the openssl on PATH and what a consumer links is itself a finding (design §5.0)"
         acceptance:
           - id: M0.1-a1
-            met: false
+            met: true
+            proof: "python3 -B hack/acceptance.py --phase M0 (PASS 2026-12-05; host-pinned OpenSSL 4.1.1; core M0.1 container builds pending Docker daemon)"
             check: "fresh clone → `aitls inspect` on a fixture with root, intermediate and leaf prints no finding → drop the intermediate → prints \"chain incomplete\" naming the missing issuer and citing openssl-verify OPTIONS -untrusted"
             method: e2e
           - id: M0.1-a2
-            met: false
+            met: true
+            proof: "TestAITLS_M0_InspectAndExplain verifies private_key_rejected with zero key bytes in stdout/stderr"
             check: "Default output, logs and result files contain no sensitive fixture bytes; unsupported key inputs do not leak through errors"
             method: integration
       - id: M0.2
         title: "Explain (design §5.0, §5.2)"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M0.2-d1
-            done: false
+            done: true
+            proof: "`aitls explain --from-result` resolves OpenSSL 3.5.9 citation even on a 4.1.1 host; `--impl LibreSSL` fails closed (verified in TestAITLS_M0_InspectAndExplain and hack/acceptance/m0.sh)"
             desc: "Explain a finding from its recorded execution/source context, including when the host differs; standalone queries select an explicit release/context; unsupported implementations are reported"
       - id: M0.3
         title: "gate"
-        status: todo
+        status: done
+        completed: 2026-12-05
         deliverables:
           - id: M0.3-d1
-            done: false
+            done: true
+            proof: "hack/acceptance/m0.sh + hack/acceptance/phases.json (skeleton: false); sh hack/ci.sh and python3 -B hack/acceptance.py --phase M0 PASS"
             desc: "hack/acceptance/m0.sh replaces the skeleton; phases.json flips skeleton to false in the same change"
   - id: M1
     title: "The trust graph"

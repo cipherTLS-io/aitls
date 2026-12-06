@@ -23,9 +23,10 @@
 
 # aitls
 
-**Availability: `M6` deterministic companion CLI and optional `M7` bounded `ask` router implemented
-and verified (`2026-12-05`, OpenSSL `4.1.0` & `4.1.1`); `M0`–`M3` remain pending.** No public binary
-release is published yet. Start with the [M6 quickstart](docs/user/README.md),
+**Availability: `M6` deterministic companion CLI, optional `M7` bounded `ask` router, and `M0`
+chain inspection / host-stack probe / release-bound `explain` implemented and verified
+(`2026-12-05`, OpenSSL `4.1.0` & `4.1.1`); `M1`–`M3` remain pending.** No public binary release is
+published yet. Start with the [M6 quickstart](docs/user/README.md), [M0 findings](docs/findings-m0.md),
 [M6 findings](docs/findings-m6.md), [M7 findings](docs/findings-m7.md),
 [limitations](docs/user/limitations.md), and [design](docs/DESIGN.md).
 
@@ -38,8 +39,12 @@ the real OpenSSL you already run — part of the **CipherTLS** (`ciphertls-io`) 
 - **`v0.1` optional (`M7`) — Bounded natural-language routing:** Evaluate an optional `aitls ask`
   entry point that maps plain-English intent to reviewed task IDs and typed slots — never raw
   `argv`, never unreviewed execution — measured honestly against the deterministic baseline.
-- **Later (`M0`–`M5`) — Operator inspection workbench:** Chain inspection, host TLS stack findings,
-  trust graphs, keyboard-driven TUI panes, rule sets, and protocol/key workflows.
+- **`M0` — Operator inspection walking skeleton:** Multi-stack host probe (`aitls probe --all`),
+  release manual diff (`aitls diff 3.5 4.1 openssl-req`), certificate chain inspection
+  (`aitls inspect leaf.pem [int.pem] root.pem`) delegating real `openssl verify` to `core`, and
+  execution-release explanation (`aitls explain --from-result ...`).
+- **Later (`M1`–`M5`) — Trust graphs, TUI panes, and rule sets:** Directory trust graphs (`M1`),
+  keyboard-driven TUI workbench (`M2`), named policy rule sets (`M3`), and protocol/key workflows.
 
 All manuals, reference packs, bridge logic, and verification rules come from
 [ciphertls-io/core](https://github.com/ciphertls-io/core). `aitls` never grades learners (see
@@ -91,17 +96,18 @@ artifact-reading phase (`R-10`); there is no decrypt button. See [ROADMAP.md](RO
 
 ## Status & Layout
 
-`M6` (`M6.0`–`M6.3`) and optional `M7` (`M7.0`–`M7.2`) ✅ verified (`sh hack/ci.sh`,
-`python3 -B hack/acceptance.py --phase M6`, `--phase M7`); `M0`–`M3` remain pending skeletons.
-Delivery state lives in [docs/PHASES.md](docs/PHASES.md), proven by
+`M6` (`M6.0`–`M6.3`), optional `M7` (`M7.0`–`M7.2`), and `M0` (`M0.0`–`M0.3`, host-pinned OpenSSL
+`4.1.1`; `core` `M0.1` container image builds pending Docker daemon) ✅ verified (`sh hack/ci.sh`,
+`python3 -B hack/acceptance.py --phase M0`, `--phase M6`, `--phase M7`); `M1`–`M3` remain pending
+skeletons. Delivery state lives in [docs/PHASES.md](docs/PHASES.md), proven by
 [hack/acceptance/phases.json](hack/acceptance/phases.json).
 
 | Path | What |
 |---|---|
-| `cmd/aitls/` | CLI entry point (`version`, `probe`, `doc`, `expiry`, optional `ask`) + M6/M7 end-to-end tests |
-| `internal/companion/` | Companion rendering and orchestration over `github.com/ciphertls-io/core/bindings/go` |
-| `docs/` | `DESIGN.md`, `PHASES.md`, `findings-m6.md`, `findings-m7.md`, `decisions/`, `setup-review.md`, `user/` |
-| `hack/` | `ci.sh` (local commit gate), `check.sh` (privacy scrub), `acceptance.py`, `acceptance/{m6,m7}.sh` |
+| `cmd/aitls/` | CLI entry point (`version`, `probe`, `diff`, `doc`, `expiry`, `inspect`, `explain`, optional `ask`) + e2e tests |
+| `internal/companion/` | Companion and M0 inspection rendering over `github.com/ciphertls-io/core/bindings/go` |
+| `docs/` | `DESIGN.md`, `PHASES.md`, `findings-m0.md`, `findings-m6.md`, `findings-m7.md`, `decisions/`, `setup-review.md`, `user/` |
+| `hack/` | `ci.sh` (local commit gate), `check.sh` (privacy scrub), `acceptance.py`, `acceptance/{m0,m6,m7}.sh` |
 
 ## Contributing
 
