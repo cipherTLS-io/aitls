@@ -13,7 +13,7 @@ import (
 	"github.com/ciphertls-io/aitls/internal/companion"
 )
 
-const usage = `aitls — CipherTLS deterministic companion CLI for real OpenSSL (M6/M7)
+const usage = `aitls — CipherTLS deterministic companion and operator CLI for real OpenSSL (M6/M7/M0)
 
 Usage:
   aitls version [--core-bin <path>] [--json]
@@ -21,11 +21,13 @@ Usage:
   aitls diff <from-ver> <to-ver> <page> [--corpus <dir>] [--core-bin <path>] [--json]
   aitls doc <page> <section> (--binary <openssl-path> | --impl <name> --version <ver>) [--core-bin <path>] [--packs <dir>] [--json]
   aitls expiry <cert.pem> --binary <openssl-path> [--plan-only | --plan-sha256 <sha>] [--core-bin <path>] [--packs <dir>] [--json]
+  aitls inspect (<leaf.pem> [<int.pem>] <root.pem> | --leaf <pem> [--untrusted <pem>] --root <pem>) (--binary <openssl-path> | --image <ref>) [--save-result <file.json>] [--corpus <dir>] [--core-bin <path>] [--json]
+  aitls explain (--from-result <file.json> [<option>] | <option> --release <ver> [--impl <name>] [--page <page>]) [--corpus <dir>] [--core-bin <path>] [--json]
   aitls ask <request> [--binary <openssl-path>] [--execute] [--router baseline|candidate] [--core-bin <path>] [--packs <dir>] [--json]
 
 Planned later milestones (see docs/PHASES.md):
-  inspect <artifact>...        chain inspection and findings (M0)
-  explain <field|option>       execution-release explanation (M0)
+  inspect <dir>                directory trust graph (M1)
+  aitls                        TUI workbench (M2)
   check --rules <set> <dir>    named policy rule sets (M3)
 `
 
@@ -375,6 +377,203 @@ func run(args []string, stdout, stderr io.Writer) int {
 			Binary:  binary,
 			Execute: execute,
 			JSON:    jsonMode,
+		})
+
+	case "inspect":
+		var binary, image, rootPath, untrustedPath, leafPath, corpusDir, saveResult, coreBin string
+		var jsonMode bool
+		var positional []string
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--binary":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --binary requires a value")
+					return 2
+				}
+				binary = rest[i]
+			case "--image":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --image requires a value")
+					return 2
+				}
+				image = rest[i]
+			case "--root":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --root requires a value")
+					return 2
+				}
+				rootPath = rest[i]
+			case "--untrusted":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --untrusted requires a value")
+					return 2
+				}
+				untrustedPath = rest[i]
+			case "--leaf":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --leaf requires a value")
+					return 2
+				}
+				leafPath = rest[i]
+			case "--save-result":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --save-result requires a value")
+					return 2
+				}
+				saveResult = rest[i]
+			case "--corpus":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --corpus requires a value")
+					return 2
+				}
+				corpusDir = rest[i]
+			case "--core-bin":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --core-bin requires a value")
+					return 2
+				}
+				coreBin = rest[i]
+			case "--json":
+				jsonMode = true
+			default:
+				if strings.HasPrefix(rest[i], "--") {
+					fmt.Fprintf(stderr, "aitls inspect: unknown flag %q\n", rest[i])
+					return 2
+				}
+				positional = append(positional, rest[i])
+			}
+		}
+		if len(positional) == 3 && leafPath == "" && untrustedPath == "" && rootPath == "" {
+			leafPath = positional[0]
+			untrustedPath = positional[1]
+			rootPath = positional[2]
+		} else if len(positional) == 2 && leafPath == "" && rootPath == "" {
+			leafPath = positional[0]
+			rootPath = positional[1]
+		} else if len(positional) != 0 {
+			fmt.Fprintln(stderr, "aitls inspect: pass either <leaf.pem> [<int.pem>] <root.pem> or --leaf/--root flags")
+			return 2
+		}
+		if leafPath == "" || rootPath == "" {
+			fmt.Fprintln(stderr, "aitls inspect: leaf and root certificate paths are required")
+			return 2
+		}
+		if (binary == "" && image == "") || (binary != "" && image != "") {
+			fmt.Fprintln(stderr, "aitls inspect: specify either --binary <openssl-path> or --image <ref>")
+			return 2
+		}
+		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, Stdout: stdout, Stderr: stderr})
+		if err != nil {
+			fmt.Fprintf(stderr, "aitls: %v\n", err)
+			return 1
+		}
+		return app.RunInspect(ctx, companion.InspectRequest{
+			Binary:         binary,
+			Image:          image,
+			RootPath:       rootPath,
+			UntrustedPath:  untrustedPath,
+			LeafPath:       leafPath,
+			CorpusDir:      corpusDir,
+			SaveResultPath: saveResult,
+			JSON:           jsonMode,
+		})
+
+	case "explain":
+		var fromResult, implName, release, page, option, corpusDir, coreBin string
+		var jsonMode bool
+		var positional []string
+		for i := 0; i < len(rest); i++ {
+			switch rest[i] {
+			case "--from-result":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls explain: --from-result requires a value")
+					return 2
+				}
+				fromResult = rest[i]
+			case "--impl":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls explain: --impl requires a value")
+					return 2
+				}
+				implName = rest[i]
+			case "--release":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls explain: --release requires a value")
+					return 2
+				}
+				release = rest[i]
+			case "--page":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls explain: --page requires a value")
+					return 2
+				}
+				page = rest[i]
+			case "--option":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls explain: --option requires a value")
+					return 2
+				}
+				option = rest[i]
+			case "--corpus":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls explain: --corpus requires a value")
+					return 2
+				}
+				corpusDir = rest[i]
+			case "--core-bin":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls explain: --core-bin requires a value")
+					return 2
+				}
+				coreBin = rest[i]
+			case "--json":
+				jsonMode = true
+			default:
+				if strings.HasPrefix(rest[i], "--") {
+					fmt.Fprintf(stderr, "aitls explain: unknown flag %q\n", rest[i])
+					return 2
+				}
+				positional = append(positional, rest[i])
+			}
+		}
+		if option == "" && len(positional) == 1 {
+			option = positional[0]
+		} else if len(positional) > 1 || (option != "" && len(positional) > 0) {
+			fmt.Fprintln(stderr, "aitls explain: expected at most one option argument")
+			return 2
+		}
+		if fromResult == "" && (release == "" || option == "") {
+			fmt.Fprintln(stderr, "aitls explain: specify --from-result <file.json> or <option> --release <ver>")
+			return 2
+		}
+		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, Stdout: stdout, Stderr: stderr})
+		if err != nil {
+			fmt.Fprintf(stderr, "aitls: %v\n", err)
+			return 1
+		}
+		return app.RunExplain(ctx, companion.ExplainRequest{
+			FromResult: fromResult,
+			Impl:       implName,
+			Release:    release,
+			Page:       page,
+			Option:     option,
+			CorpusDir:  corpusDir,
+			JSON:       jsonMode,
 		})
 
 	default:

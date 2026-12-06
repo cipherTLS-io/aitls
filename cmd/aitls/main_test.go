@@ -3,12 +3,20 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	ciphertls "github.com/ciphertls-io/core/bindings/go"
 )
@@ -355,5 +363,185 @@ func TestAITLS_M0_ProbeAllAndCorpusDiff(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "-keygen_engine") || !strings.Contains(out.String(), "openssl-3.5.9") {
 		t.Fatalf("unexpected diff output:\n%s", out.String())
+	}
+}
+
+func makeChainCerts(t *testing.T) (rootPath, intPath, leafPath, keyPath string) {
+	t.Helper()
+	dir := t.TempDir()
+	now := time.Now().UTC()
+
+	rootKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{CommonName: "AITLS M0 Test Root CA"},
+		NotBefore:             now.Add(-1 * time.Hour),
+		NotAfter:              now.Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	rootDER, err := x509.CreateCertificate(rand.Reader, rootTmpl, rootTmpl, &rootKey.PublicKey, rootKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootCert, err := x509.ParseCertificate(rootDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	intKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	intTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(2),
+		Subject:               pkix.Name{CommonName: "AITLS M0 Test Intermediate CA"},
+		NotBefore:             now.Add(-1 * time.Hour),
+		NotAfter:              now.Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
+		BasicConstraintsValid: true,
+		IsCA:                  true,
+	}
+	intDER, err := x509.CreateCertificate(rand.Reader, intTmpl, rootCert, &intKey.PublicKey, rootKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	intCert, err := x509.ParseCertificate(intDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	leafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leafTmpl := &x509.Certificate{
+		SerialNumber:          big.NewInt(3),
+		Subject:               pkix.Name{CommonName: "leaf.aitls.test"},
+		DNSNames:              []string{"leaf.aitls.test"},
+		NotBefore:             now.Add(-1 * time.Hour),
+		NotAfter:              now.Add(24 * time.Hour),
+		KeyUsage:              x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		BasicConstraintsValid: true,
+		IsCA:                  false,
+	}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTmpl, intCert, &leafKey.PublicKey, intKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	writePEM := func(name string, der []byte) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	keyPath = filepath.Join(dir, "secret.key")
+	if err := os.WriteFile(keyPath, []byte("-----BEGIN PRIVATE KEY-----\nAITLSM0SECRETKEYMARKER11223344\n-----END PRIVATE KEY-----\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return writePEM("root.pem", rootDER), writePEM("int.pem", intDER), writePEM("leaf.pem", leafDER), keyPath
+}
+
+func TestAITLS_M0_InspectAndExplain(t *testing.T) {
+	opensslBin := requireOpenSSL410(t)
+	coreBin, _ := resolveTestCore(t)
+	corpusDir := filepath.Join("..", "..", "..", "core", "corpus")
+	if _, err := os.Stat(corpusDir); err != nil {
+		t.Skip("sibling ../core/corpus not present")
+	}
+
+	rootPath, intPath, leafPath, keyPath := makeChainCerts(t)
+
+	// 1. Complete chain: host stack first, parsed cert fields, no chain findings.
+	var out, errBuf bytes.Buffer
+	rc := run([]string{"inspect", leafPath, intPath, rootPath, "--binary", opensslBin, "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
+	if rc != 0 {
+		t.Fatalf("inspect complete chain rc=%d stderr=%s stdout=%s", rc, errBuf.String(), out.String())
+	}
+	got := out.String()
+	stackIdx := strings.Index(got, "host stack")
+	certIdx := strings.Index(got, "certificates:")
+	if stackIdx < 0 || certIdx < 0 || stackIdx >= certIdx {
+		t.Fatalf("expected host stack printed before certificates:\n%s", got)
+	}
+	for _, want := range []string{
+		"CN=leaf.aitls.test",
+		"CN=AITLS M0 Test Intermediate CA",
+		"CN=AITLS M0 Test Root CA",
+		"ECDSA P-256",
+		"SAN:DNS=leaf.aitls.test",
+		"findings: none",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in inspect output:\n%s", want, got)
+		}
+	}
+
+	// 2. Drop intermediate: prints "chain incomplete" naming missing issuer and citing openssl-verify OPTIONS -untrusted.
+	savedResult := filepath.Join(t.TempDir(), "omitted-result.json")
+	out.Reset()
+	errBuf.Reset()
+	rc = run([]string{"inspect", leafPath, rootPath, "--binary", opensslBin, "--save-result", savedResult, "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
+	if rc == 0 {
+		t.Fatalf("expected nonzero exit for incomplete chain, stdout=%s", out.String())
+	}
+	gotOmit := out.String()
+	for _, want := range []string{
+		"chain incomplete",
+		"CN=AITLS M0 Test Intermediate CA",
+		"openssl-verify OPTIONS -untrusted",
+	} {
+		if !strings.Contains(gotOmit, want) {
+			t.Fatalf("missing %q in incomplete chain output:\n%s", want, gotOmit)
+		}
+	}
+
+	// 3. Private key rejected with zero secret bytes leaked in stdout or stderr.
+	out.Reset()
+	errBuf.Reset()
+	rc = run([]string{"inspect", keyPath, rootPath, "--binary", opensslBin, "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
+	if rc == 0 || !strings.Contains(errBuf.String(), "private_key_rejected") {
+		t.Fatalf("expected private_key_rejected, rc=%d stderr=%s", rc, errBuf.String())
+	}
+	if strings.Contains(out.String(), "AITLSM0SECRETKEYMARKER11223344") || strings.Contains(errBuf.String(), "AITLSM0SECRETKEYMARKER11223344") {
+		t.Fatalf("SECRET LEAK: private key bytes appeared in aitls inspect output")
+	}
+
+	// 4. Explain from a recorded OpenSSL 3.5.9 result stays pinned to 3.5.9 even on a 4.1.1 host.
+	res35Path := filepath.Join(t.TempDir(), "res35.json")
+	if err := os.WriteFile(res35Path, []byte(`{"schema":"check-result/v1","rule_id":"correctness/chain","check_id":"omitted-intermediate","provenance":{"implementation":"OpenSSL","version":"3.5.9","release_series":"3.5"},"citations":[]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	rc = run([]string{"explain", "--from-result", res35Path, "-untrusted", "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
+	if rc != 0 {
+		t.Fatalf("explain --from-result rc=%d stderr=%s", rc, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "openssl-3.5.9") || !strings.Contains(out.String(), "45e844fa") {
+		t.Fatalf("expected 3.5.9 explanation pinned to recorded result, got:\n%s", out.String())
+	}
+
+	// 5. Explain from saved live 4.1.1 result works cleanly.
+	out.Reset()
+	errBuf.Reset()
+	rc = run([]string{"explain", "--from-result", savedResult, "-untrusted", "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
+	if rc != 0 || !strings.Contains(out.String(), "openssl-4.1.1") || !strings.Contains(out.String(), "-untrusted") {
+		t.Fatalf("explain savedResult failed rc=%d stdout=%s stderr=%s", rc, out.String(), errBuf.String())
+	}
+
+	// 6. Standalone unsupported implementation fails closed without substituting OpenSSL docs.
+	out.Reset()
+	errBuf.Reset()
+	rc = run([]string{"explain", "-untrusted", "--impl", "LibreSSL", "--release", "3.3", "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
+	if rc == 0 || !strings.Contains(errBuf.String(), "LibreSSL") {
+		t.Fatalf("expected LibreSSL explain fail-closed, rc=%d stderr=%s", rc, errBuf.String())
 	}
 }
