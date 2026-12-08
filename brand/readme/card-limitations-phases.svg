@@ -5,8 +5,8 @@
   <text x="398" y="31" text-anchor="end" fill="#8a86ad" font-family="'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace" font-size="13">↗</text>
 
   <text x="22" y="57" fill="#f4f2fa" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="700">Limitations &amp; Phases</text>
-  <text x="22" y="80" fill="#b8b5d4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">Scaffold stage; depends on core:M6 while keeping</text>
-  <text x="22" y="98" fill="#b8b5d4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">every command contract owned by ciphertls-io/core.</text>
+  <text x="22" y="80" fill="#b8b5d4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">M6, M7, and M0 verified against core; M1-M3</text>
+  <text x="22" y="98" fill="#b8b5d4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">pending while core owns every command contract.</text>
 
   <line x1="22" y1="126" x2="400" y2="126" stroke="#2e2968" stroke-width="1"/>
   <text x="22" y="144" fill="#8a86ad" font-family="'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace" font-size="10.5">DOCS/PHASES.MD  ·  APACHE-2.0</text>
