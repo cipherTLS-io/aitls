@@ -199,22 +199,22 @@
     </g>
     <rect x="36.5" y="22.5" width="39" height="41" rx="9.5" stroke="#4a458c" stroke-opacity="0.85" stroke-width="1"/>
     <text x="86" y="40" fill="#f4f2fa" font-family="'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="700" letter-spacing="0.4">aitls</text>
-    <text x="86" y="57" fill="#ebae45" font-family="'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" letter-spacing="1.4">COMPANION CLI  ·  M6 / M7</text>
+    <text x="86" y="57" fill="#ebae45" font-family="'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace" font-size="10.5" font-weight="600" letter-spacing="1.4">COMPANION CLI  ·  M6 · M7 · M0</text>
     <text x="36" y="98" fill="#f4f2fa" font-family="Georgia, 'Times New Roman', serif" font-size="29" font-weight="700">Grounded OpenSSL.</text>
     <text x="36" y="131" fill="#ebae45" font-family="Georgia, 'Times New Roman', serif" font-size="29" font-weight="700">Operator-first CLI.</text>
     <text x="36" y="159" fill="#b8b5d4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">Release-pinned docs and typed read-only tasks over your binary.</text>
     <text x="36" y="178" fill="#b8b5d4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5">Bounded NL routing evaluated against a deterministic baseline.</text>
 
     <g transform="translate(36, 196)">
-      <rect x="0" y="0" width="146" height="24" rx="12" fill="#221d54" stroke="#2e2968"/>
+      <rect x="0" y="0" width="128" height="24" rx="12" fill="#221d54" stroke="#2e2968"/>
       <circle cx="14" cy="12" r="3.5" fill="#ebae45"/>
       <text x="25" y="16" fill="#f4f2fa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">Deterministic M6</text>
-      <rect x="156" y="0" width="126" height="24" rx="12" fill="#221d54" stroke="#2e2968"/>
-      <circle cx="170" cy="12" r="3.5" fill="#a6a9ec"/>
-      <text x="181" y="16" fill="#f4f2fa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">Bounded NL M7</text>
-      <rect x="292" y="0" width="146" height="24" rx="12" fill="#221d54" stroke="#2e2968"/>
-      <circle cx="306" cy="12" r="3.5" fill="#5fd49a"/>
-      <text x="317" y="16" fill="#f4f2fa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">Keys Masked R-10</text>
+      <rect x="138" y="0" width="125" height="24" rx="12" fill="#221d54" stroke="#2e2968"/>
+      <circle cx="152" cy="12" r="3.5" fill="#a6a9ec"/>
+      <text x="163" y="16" fill="#f4f2fa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">Bounded NL M7</text>
+      <rect x="273" y="0" width="140" height="24" rx="12" fill="#221d54" stroke="#2e2968"/>
+      <circle cx="287" cy="12" r="3.5" fill="#5fd49a"/>
+      <text x="298" y="16" fill="#f4f2fa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">Keys Masked R-10</text>
     </g>
     <g transform="translate(528, 38)">
       <rect x="0" y="0" width="296" height="162" rx="12" fill="#141133" fill-opacity="0.92" stroke="#2e2968"/>
@@ -241,9 +241,9 @@
       <text x="253" y="88" text-anchor="middle" fill="#b8b5d4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10">masked</text>
 
       <rect x="16" y="120" width="264" height="26" rx="6" fill="#0c0a21" stroke="#2e2968"/>
-      <circle class="mf-status-ring" cx="30" cy="133" r="3.2" fill="none" stroke="#fbe08c" stroke-width="1.2"/>
-      <circle cx="30" cy="133" r="3" fill="#fbe08c"/>
-      <text x="41" y="137" fill="#b8b5d4" font-family="'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace" font-size="10">scaffold · depends on core:M6</text>
+      <circle class="mf-status-ring" cx="30" cy="133" r="3.2" fill="none" stroke="#5fd49a" stroke-width="1.2"/>
+      <circle cx="30" cy="133" r="3" fill="#5fd49a"/>
+      <text x="41" y="137" fill="#b8b5d4" font-family="'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace" font-size="10">M6 + M7 + M0 verified · v0.1.0</text>
     </g>
   </g>
   <rect x="0.5" y="0.5" width="859" height="237" rx="14" stroke="#2e2968"/>

@@ -17,11 +17,29 @@
     "amber": "#fbe08c",
     "coral": "#e87966"
   },
+  "light_palette": "warm-paper",
+  "light_palette_overrides": {
+    "bg": "#faf8f5",
+    "card": "#ffffff",
+    "subcard": "#f3f0eb",
+    "chip": "#ece7df",
+    "border": "#dcd5ca",
+    "border_light": "#c5bdb0",
+    "fg": "#1a1638",
+    "muted": "#4b4668",
+    "dim": "#6e698a",
+    "cyan": "#9a6008",
+    "blue": "#4338ca",
+    "violet": "#6d28d9",
+    "teal": "#0f766e",
+    "amber": "#b45309",
+    "coral": "#c2410c"
+  },
   "attribution": false,
   "divider": true,
   "hero": {
     "wordmark": "aitls",
-    "eyebrow": "COMPANION CLI  \u00b7  M6 / M7",
+    "eyebrow": "COMPANION CLI  ·  M6 · M7 · M0",
     "mark": {
       "svg_file": "../nautilus-animated.svg",
       "preserve_colors": true,
@@ -69,8 +87,8 @@
         "title": "OUT",
         "sub": "masked"
       },
-      "status": "scaffold \u00b7 depends on core:M6",
-      "status_accent": "amber",
+      "status": "M6 + M7 + M0 verified · v0.1.0",
+      "status_accent": "teal",
       "status_pulse": true
     }
   },
@@ -98,7 +116,7 @@
   ],
   "cards": [
     {
-      "eyebrow": "V0.1 TARGET  \u00b7  M6",
+      "eyebrow": "V0.1 TARGET  ·  M6",
       "title": "Deterministic Companion",
       "accent": "cyan",
       "url": "docs/DESIGN.md",
@@ -109,18 +127,18 @@
       "footer": "ZERO SHELL INTERPOLATION"
     },
     {
-      "eyebrow": "OPTIONAL  \u00b7  M7",
+      "eyebrow": "OPTIONAL  ·  M7",
       "title": "Bounded NL Routing",
       "accent": "blue",
       "url": "docs/DESIGN.md#53-companion-client",
       "lines": [
         "Maps plain-English intent to reviewed task IDs and",
-        "typed slots \u2014 never raw argv or unreviewed runs."
+        "typed slots — never raw argv or unreviewed runs."
       ],
       "footer": "EVALUATED VS BASELINE"
     },
     {
-      "eyebrow": "LATER WORKBENCH  \u00b7  M0-M3",
+      "eyebrow": "M0 VERIFIED  ·  M1-M3 NEXT",
       "title": "Inspection & TUI Panes",
       "accent": "teal",
       "url": "ROADMAP.md",
@@ -131,15 +149,176 @@
       "footer": "PRIVATE KEYS MASKED (R-10)"
     },
     {
-      "eyebrow": "STATUS  \u00b7  GUARDRAILS",
+      "eyebrow": "STATUS  ·  GUARDRAILS",
       "title": "Limitations & Phases",
       "accent": "amber",
       "url": "docs/user/limitations.md",
       "lines": [
-        "Scaffold stage; depends on core:M6 while keeping",
-        "every command contract owned by ciphertls-io/core."
+        "M6, M7, and M0 verified against core; M1-M3",
+        "pending while core owns every command contract."
       ],
-      "footer": "DOCS/PHASES.MD  \u00b7  APACHE-2.0"
+      "footer": "DOCS/PHASES.MD  ·  APACHE-2.0"
     }
-  ]
+  ],
+  "blocks": {
+    "aitls-stats": {
+      "type": "stats",
+      "variant": "monograph",
+      "eyebrow": "VERIFIED COMPANION POSTURE  ·  V0.1.0",
+      "meta": "OPENSSL 4.1.0 / 4.1.1 · GO CLI",
+      "caption": "METRICS 1 — VERIFIED M6, M7, AND M0 OPERATOR GUARDRAILS",
+      "items": [
+        {
+          "label": "VERIFIED PHASES",
+          "value": "M6 · M7 · M0",
+          "delta": "passing",
+          "detail": "M1-M3 pending",
+          "accent": "teal"
+        },
+        {
+          "label": "NL ROUTER",
+          "value": "Review-First",
+          "delta": "opt-in",
+          "detail": "Never raw argv",
+          "accent": "blue"
+        },
+        {
+          "label": "CHAIN CHECKS",
+          "value": "Real Verify",
+          "delta": "core M0",
+          "detail": "probe · diff · explain",
+          "accent": "cyan"
+        },
+        {
+          "label": "KEY SAFETY",
+          "value": "R-10 Masked",
+          "delta": "default",
+          "detail": "No decrypt button",
+          "accent": "amber"
+        }
+      ]
+    },
+    "aitls-captured-cli": {
+      "type": "code",
+      "variant": "terminal",
+      "title": "aitls · macOS arm64 · OpenSSL 4.1.1",
+      "status": "EXIT 0 · CAPTURED 2026-12-05",
+      "status_accent": "teal",
+      "caption": "SESSION 1 — ABRIDGED CAPTURED M6/M7 OUTPUT (REVIEW-ONLY ASK BY DEFAULT)",
+      "copy_fallback": true,
+      "entries": [
+        {
+          "kind": "cmd",
+          "text": "aitls doc x509 -enddate --binary /opt/homebrew/bin/openssl"
+        },
+        {
+          "kind": "out",
+          "marker": "·",
+          "accent": "cyan",
+          "text": "OpenSSL 4.1.1 · openssl-x509 · -enddate"
+        },
+        {
+          "kind": "out",
+          "text": "Prints out the expiry date of the certificate (notAfter)."
+        },
+        {
+          "kind": "out",
+          "marker": "✓",
+          "accent": "teal",
+          "text": "source: openssl-4.1.1@e6d19b7ea820 (sha256: 37a73615eb77, offline=true)"
+        },
+        {
+          "kind": "sep"
+        },
+        {
+          "kind": "cmd",
+          "text": "aitls expiry leaf.pem --binary /opt/homebrew/bin/openssl"
+        },
+        {
+          "kind": "out",
+          "marker": "·",
+          "accent": "dim",
+          "text": "plan:     openssl x509 -in leaf.pem -noout -enddate (plan_sha256: f5ffb81be981)"
+        },
+        {
+          "kind": "out",
+          "marker": "✓",
+          "accent": "teal",
+          "text": "observed: notAfter=Dec 31 23:59:59 2027 GMT (exit 0)"
+        },
+        {
+          "kind": "out",
+          "marker": "!",
+          "accent": "amber",
+          "text": "verdict:  none (expiry observation only; not trust validation)"
+        },
+        {
+          "kind": "sep"
+        },
+        {
+          "kind": "cmd",
+          "text": "aitls ask \"when does leaf.pem expire?\" --binary /opt/homebrew/bin/openssl"
+        },
+        {
+          "kind": "out",
+          "marker": "·",
+          "accent": "blue",
+          "text": "matched:  certificate.expiry { cert_path: \"leaf.pem\" } (bounded-lexical-v1)"
+        },
+        {
+          "kind": "out",
+          "marker": "!",
+          "accent": "amber",
+          "text": "next:     not executed; review plan then run with --plan-sha256 ..."
+        }
+      ]
+    },
+    "aitls-boundary-callout": {
+      "type": "callout",
+      "variant": "rule",
+      "kind": "warning",
+      "badge": "R-10 · OWNERSHIP BOUNDARY",
+      "title": "Private keys masked by default — zero duplicated OpenSSL command builders",
+      "lines": "All manuals, reference packs, bridge logic, and verification rules live in ciphertls-io/core. Private key material is masked from the first artifact-reading phase (R-10) with no decrypt button.",
+      "cta": "LIMITATIONS ↗",
+      "url": "docs/user/limitations.md"
+    },
+    "aitls-phase-table": {
+      "type": "table",
+      "variant": "booktabs",
+      "caption": "TABLE 1 — VERIFIED DELIVERY PHASES · BACKED BY HACK/ACCEPTANCE/PHASES.JSON",
+      "columns": [
+        { "label": "Phase", "style": "mono" },
+        { "label": "Capabilities", "style": "sans" },
+        { "label": "Evidence", "style": "dim" },
+        { "label": "State", "align": "right", "style": "status" }
+      ],
+      "rows": [
+        [
+          "M6",
+          "Release-pinned doc lookup & typed expiry companion",
+          "hack/acceptance/m6.sh · OpenSSL 4.1.x",
+          { "text": "PASS", "accent": "teal", "badge": true }
+        ],
+        [
+          "M7",
+          "Optional review-first bounded NL router (aitls ask)",
+          "hack/acceptance/m7.sh · plan_sha256",
+          { "text": "PASS", "accent": "teal", "badge": true }
+        ],
+        [
+          "M0",
+          "Host probe, 3.5 vs 4.1 diff, chain inspect & explain",
+          "hack/acceptance/m0.sh · OpenSSL 4.1.1",
+          { "text": "PASS", "accent": "teal", "badge": true }
+        ],
+        [
+          "M1–M3",
+          "Directory trust graphs, TUI panes, policy rule sets",
+          "Pending acceptance skeletons",
+          { "text": "PENDING", "accent": "amber", "badge": true }
+        ]
+      ]
+    }
+  }
 }

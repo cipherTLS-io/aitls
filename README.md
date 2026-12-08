@@ -1,21 +1,21 @@
 <!-- markframe:start -->
 <p align="center">
-  <img src="./brand/readme/hero.svg" width="100%" alt="Header"/>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/hero.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/hero-light.svg"/><img src="./brand/readme/hero.svg" width="100%" alt="aitls -- Grounded OpenSSL. Operator-first CLI."/></picture>
 </p>
 
 <p align="center">
-  <a href="docs/user/README.md"><img src="./brand/readme/nav-quickstart.svg" alt="Quickstart"/></a>&nbsp;
-  <a href="docs/DESIGN.md"><img src="./brand/readme/nav-design.svg" alt="Design"/></a>&nbsp;
-  <a href="ROADMAP.md"><img src="./brand/readme/nav-roadmap.svg" alt="Roadmap"/></a>&nbsp;
-  <a href="docs/user/limitations.md"><img src="./brand/readme/nav-limitations.svg" alt="Limitations"/></a>
+  <a href="docs/user/README.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/nav-quickstart.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/nav-quickstart-light.svg"/><img src="./brand/readme/nav-quickstart.svg" alt="Quickstart"/></picture></a>&nbsp;
+  <a href="docs/DESIGN.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/nav-design.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/nav-design-light.svg"/><img src="./brand/readme/nav-design.svg" alt="Design"/></picture></a>&nbsp;
+  <a href="ROADMAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/nav-roadmap.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/nav-roadmap-light.svg"/><img src="./brand/readme/nav-roadmap.svg" alt="Roadmap"/></picture></a>&nbsp;
+  <a href="docs/user/limitations.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/nav-limitations.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/nav-limitations-light.svg"/><img src="./brand/readme/nav-limitations.svg" alt="Limitations"/></picture></a>
 </p>
 
 <p align="center">
-  <a href="docs/DESIGN.md"><img src="./brand/readme/card-deterministic-companion.svg" width="48.8%" alt="Deterministic Companion"/></a>&nbsp;
-  <a href="docs/DESIGN.md#53-companion-client"><img src="./brand/readme/card-bounded-nl-routing.svg" width="48.8%" alt="Bounded NL Routing"/></a>
+  <a href="docs/DESIGN.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/card-deterministic-companion.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/card-deterministic-companion-light.svg"/><img src="./brand/readme/card-deterministic-companion.svg" width="48.8%" alt="Deterministic Companion"/></picture></a>&nbsp;
+  <a href="docs/DESIGN.md#53-companion-client"><picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/card-bounded-nl-routing.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/card-bounded-nl-routing-light.svg"/><img src="./brand/readme/card-bounded-nl-routing.svg" width="48.8%" alt="Bounded NL Routing"/></picture></a>
   <br/>
-  <a href="ROADMAP.md"><img src="./brand/readme/card-inspection-tui-panes.svg" width="48.8%" alt="Inspection &amp; TUI Panes"/></a>&nbsp;
-  <a href="docs/user/limitations.md"><img src="./brand/readme/card-limitations-phases.svg" width="48.8%" alt="Limitations &amp; Phases"/></a>
+  <a href="ROADMAP.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/card-inspection-tui-panes.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/card-inspection-tui-panes-light.svg"/><img src="./brand/readme/card-inspection-tui-panes.svg" width="48.8%" alt="Inspection &amp; TUI Panes"/></picture></a>&nbsp;
+  <a href="docs/user/limitations.md"><picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/card-limitations-phases.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/card-limitations-phases-light.svg"/><img src="./brand/readme/card-limitations-phases.svg" width="48.8%" alt="Limitations &amp; Phases"/></picture></a>
 </p>
 
 ---
@@ -58,43 +58,57 @@ and [core DR-010](https://github.com/ciphertls-io/core/blob/main/docs/decisions/
 
 Maintainer: `veronaimars`. License: Apache-2.0.
 
-## A look (`M6` — captured output on macOS arm64, OpenSSL 4.1.1, `2026-12-05`)
+<!-- markframe:block:aitls-stats:start -->
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/stats-aitls-stats.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/stats-aitls-stats-light.svg"/><img src="./brand/readme/stats-aitls-stats.svg" width="100%" alt="VERIFIED COMPANION POSTURE · V0.1.0 -- VERIFIED PHASES: M6 · M7 · M0, NL ROUTER: Review-First, CHAIN CHECKS: Real Verify, KEY SAFETY: R-10 Masked"/></picture>
+</p>
+<!-- markframe:block:aitls-stats:end -->
 
-```text
-$ aitls doc x509 -enddate --binary /opt/homebrew/bin/openssl
-OpenSSL 4.1.1 · openssl-x509 · -enddate
-  =item B<-enddate>
+## A look (`M6`/`M7` — abridged captured output on macOS arm64, OpenSSL 4.1.1, `2026-12-05`)
 
-  Prints out the expiry date of the certificate, that is the notAfter date.
-source:    openssl-4.1.1@e6d19b7ea820 (openssl-x509:-enddate, sha256: 37a73615eb77, offline=true, checked=2026-12-05T14:48:00Z)
+<!-- markframe:block:aitls-captured-cli:start -->
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/code-aitls-captured-cli.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/code-aitls-captured-cli-light.svg"/><img src="./brand/readme/code-aitls-captured-cli.svg" width="100%" alt="SESSION 1 — ABRIDGED CAPTURED M6/M7 OUTPUT (REVIEW-ONLY ASK BY DEFAULT)"/></picture>
+</p>
 
-$ aitls expiry leaf.pem --binary /opt/homebrew/bin/openssl
-binary:   /opt/homebrew/bin/openssl (OpenSSL 4.1.1)
-source:   openssl-4.1.1@e6d19b7ea820 openssl-x509:-enddate (offline=true, checked=2026-12-05T14:48:00Z)
-plan:     /opt/homebrew/bin/openssl x509 -in leaf.pem -noout -enddate (plan_sha256: f5ffb81be981)
-status:   completed (exit 0)
-observed: notAfter=Dec 31 23:59:59 2027 GMT (2027-12-31T23:59:59Z)
-verdict:  none (expiry observation only; not trust, hostname, or revocation validation)
+<details>
+<summary>Copy runnable commands</summary>
 
-# Optional M7 bounded router (review-only by default; pass --execute to run via M6 bridge):
-$ aitls ask "when does leaf.pem expire?" --binary /opt/homebrew/bin/openssl
-matched:  certificate.expiry { cert_path: "leaf.pem" } (router: bounded-lexical-v1, diagnostic: high)
-plan:     /opt/homebrew/bin/openssl x509 -in leaf.pem -noout -enddate (plan_sha256: f5ffb81be981)
-next:     not executed; review plan then run `aitls expiry leaf.pem --binary /opt/homebrew/bin/openssl --plan-sha256 ...`
+```bash
+aitls doc x509 -enddate --binary /opt/homebrew/bin/openssl
+aitls expiry leaf.pem --binary /opt/homebrew/bin/openssl
+aitls ask "when does leaf.pem expire?" --binary /opt/homebrew/bin/openssl
 ```
 
-*`doc`, `expiry`, and `ask` outputs above come from `aitls` M6/M7 acceptance runs on `2026-12-05`
-(temp path shortened to `leaf.pem`).*
+</details>
+<!-- markframe:block:aitls-captured-cli:end -->
 
-## Later roadmap (`M0`–`M3` inspection & TUI workbench)
+*`doc`, `expiry`, and `ask` lines above are abridged from `aitls` M6/M7 acceptance runs on
+`2026-12-05` (temp path shortened to `leaf.pem`).*
 
-Once `M6` proves the companion foundation and `core M0` ships pinned-container chain checks,
-`aitls` adds `inspect`, `explain`, trust graphs (`M1`), keyboard-driven TUI panes (`M2`), and
-named policy rule sets (`M3`). Private key material is masked by default from the first
-artifact-reading phase (`R-10`); there is no decrypt button. See [ROADMAP.md](ROADMAP.md) and
-[docs/DESIGN.md](docs/DESIGN.md).
+## Later roadmap (`M1`–`M3` trust graphs, TUI workbench & policy rules)
+
+`M6`, optional `M7`, and host-pinned `M0` (`probe`, `diff`, `inspect`, `explain`) are verified
+against OpenSSL `4.1.1` while `core M0` container image builds remain pending Docker. Next
+milestones add directory trust graphs (`M1`), keyboard-driven TUI panes (`M2`), and named policy
+rule sets (`M3`). Private key material is masked by default from the first artifact-reading phase
+(`R-10`); there is no decrypt button. See [ROADMAP.md](ROADMAP.md) and [docs/DESIGN.md](docs/DESIGN.md).
+
+<!-- markframe:block:aitls-boundary-callout:start -->
+<p align="center">
+  <a href="docs/user/limitations.md">
+    <picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/callout-aitls-boundary-callout.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/callout-aitls-boundary-callout-light.svg"/><img src="./brand/readme/callout-aitls-boundary-callout.svg" width="100%" alt="R-10 · OWNERSHIP BOUNDARY: Private keys masked by default — zero duplicated OpenSSL command builders"/></picture>
+  </a>
+</p>
+<!-- markframe:block:aitls-boundary-callout:end -->
 
 ## Status & Layout
+
+<!-- markframe:block:aitls-phase-table:start -->
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="./brand/readme/table-aitls-phase-table.svg"/><source media="(prefers-color-scheme: light)" srcset="./brand/readme/table-aitls-phase-table-light.svg"/><img src="./brand/readme/table-aitls-phase-table.svg" width="100%" alt="TABLE 1 — VERIFIED DELIVERY PHASES · BACKED BY HACK/ACCEPTANCE/PHASES.JSON"/></picture>
+</p>
+<!-- markframe:block:aitls-phase-table:end -->
 
 `M6` (`M6.0`–`M6.3`), optional `M7` (`M7.0`–`M7.2`), and `M0` (`M0.0`–`M0.3`, host-pinned OpenSSL
 `4.1.1`; `core` `M0.1` container image builds pending Docker daemon) ✅ verified (`sh hack/ci.sh`,
