@@ -6,8 +6,11 @@ import (
 	"crypto/ed25519"
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/pem"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -15,27 +18,33 @@ import (
 	ciphertls "github.com/ciphertls-io/core/bindings/go"
 )
 
-// CertSummary holds parsed X.509 metadata for one inspected certificate artifact.
+const maxInspectInputBytes = 524288 // 512 KiB — supports full root bundles & PQC chains
+
+// CertSummary holds parsed X.509 metadata for one inspected certificate PEM block.
 type CertSummary struct {
 	Role       string   `json:"role"`
 	Path       string   `json:"path"`
+	Index      int      `json:"index"`
 	Subject    string   `json:"subject"`
 	Issuer     string   `json:"issuer"`
-	NotBefore  string   `json:"not_before"`
-	NotAfter   string   `json:"not_after"`
-	KeyType    string   `json:"key_type"`
+	NotBefore  string   `json:"not_before,omitempty"`
+	NotAfter   string   `json:"not_after,omitempty"`
+	KeyType    string   `json:"key_type,omitempty"`
 	IsCA       bool     `json:"is_ca"`
-	Extensions []string `json:"extensions"`
+	Extensions []string `json:"extensions,omitempty"`
+	ParseNote  string   `json:"parse_note,omitempty"`
 }
 
 // ChainFinding maps a core `check-result/v1` observation to an operator-facing finding.
 type ChainFinding struct {
-	Kind          string                    `json:"kind"`
-	Summary       string                    `json:"summary"`
-	MissingIssuer string                    `json:"missing_issuer,omitempty"`
-	RuleID        string                    `json:"rule_id"`
-	Reason        string                    `json:"reason"`
-	Citation      *ciphertls.CorpusCitation `json:"citation,omitempty"`
+	Kind           string                    `json:"kind"`
+	Summary        string                    `json:"summary"`
+	FailingSubject string                    `json:"failing_subject,omitempty"`
+	MissingIssuer  string                    `json:"missing_issuer,omitempty"`
+	ErrorDepth     *int                      `json:"error_depth,omitempty"`
+	RuleID         string                    `json:"rule_id"`
+	Reason         string                    `json:"reason"`
+	Citation       *ciphertls.CorpusCitation `json:"citation,omitempty"`
 }
 
 // InspectRequest configures `aitls inspect`.
@@ -45,6 +54,9 @@ type InspectRequest struct {
 	RootPath       string
 	UntrustedPath  string
 	LeafPath       string
+	AttimeUnix     *int64
+	Purpose        string
+	X509Strict     bool
 	CorpusDir      string
 	SaveResultPath string
 	JSON           bool
@@ -63,62 +75,170 @@ type InspectReport struct {
 func containsPrivateKeyHeader(raw []byte) bool {
 	for _, line := range strings.Split(string(raw), "\n") {
 		t := strings.TrimSpace(line)
-		if strings.HasPrefix(t, "-----BEGIN ") && strings.Contains(t, "PRIVATE KEY-----") {
+		if (strings.HasPrefix(t, "-----BEGIN ") || strings.HasPrefix(t, "---- BEGIN ")) &&
+			strings.Contains(t, "PRIVATE KEY") {
 			return true
 		}
 	}
 	return false
 }
 
-func parseCertSummary(role, path string) (*CertSummary, string, error) {
-	data, err := os.ReadFile(path)
+func isCertBlockType(typ string) bool {
+	return typ == "CERTIFICATE" || typ == "TRUSTED CERTIFICATE" || typ == "X509 CERTIFICATE"
+}
+
+// readBoundedRegularFile validates file type & size BEFORE reading (prevents /dev/zero / FIFO DoS).
+func readBoundedRegularFile(role, path string) ([]byte, string, error) {
+	info, err := os.Stat(path)
 	if err != nil {
-		return nil, "missing_input", fmt.Errorf("%s: certificate input unavailable", role)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, "missing_input", fmt.Errorf("%s: certificate input not found", role)
+		}
+		return nil, "invalid_input", fmt.Errorf("%s: certificate input unavailable", role)
 	}
-	if len(data) > 65536 {
-		return nil, "input_too_large", fmt.Errorf("%s: input exceeds 65536 bytes", role)
+	if !info.Mode().IsRegular() {
+		return nil, "invalid_input", fmt.Errorf("%s: certificate input must be a regular local file", role)
+	}
+	if info.Size() > maxInspectInputBytes {
+		return nil, "input_too_large", fmt.Errorf("%s: input exceeds %d bytes", role, maxInspectInputBytes)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, "invalid_input", fmt.Errorf("%s: failed to open certificate input", role)
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxInspectInputBytes+1))
+	if err != nil {
+		return nil, "invalid_input", fmt.Errorf("%s: failed to read certificate input", role)
+	}
+	if len(data) > maxInspectInputBytes {
+		return nil, "input_too_large", fmt.Errorf("%s: input exceeds %d bytes", role, maxInspectInputBytes)
+	}
+	return data, "", nil
+}
+
+// parseCertBundleSummaries parses ALL certificate PEM blocks in `path`.
+// If Go's crypto/x509 cannot parse a certificate (e.g., OpenSSL 3.5/4.1 ML-DSA/SLH-DSA PQC cert,
+// Ed448, or malformed cert under diagnosis), it records a non-fatal ParseNote so OpenSSL verification
+// in ciphertls-core still runs.
+func parseCertBundleSummaries(role, path string) ([]CertSummary, string, error) {
+	data, errKind, err := readBoundedRegularFile(role, path)
+	if err != nil {
+		return nil, errKind, err
 	}
 	if containsPrivateKeyHeader(data) {
 		return nil, "private_key_rejected", fmt.Errorf("%s: private key PEM material rejected before inspection", role)
 	}
-	block, _ := pem.Decode(data)
-	if block == nil || block.Type != "CERTIFICATE" {
+
+	var out []CertSummary
+	rest := data
+	idx := 0
+	for len(rest) > 0 {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		if !isCertBlockType(block.Type) {
+			continue
+		}
+		idx++
+		cert, parseErr := x509.ParseCertificate(block.Bytes)
+		if parseErr != nil {
+			out = append(out, CertSummary{
+				Role:      role,
+				Path:      path,
+				Index:     idx,
+				Subject:   "(unparsed by Go crypto/x509; delegated to OpenSSL)",
+				Issuer:    "(unparsed by Go crypto/x509)",
+				ParseNote: fmt.Sprintf("Go crypto/x509 could not parse block #%d (%v); delegating verification to OpenSSL", idx, parseErr),
+			})
+			continue
+		}
+
+		var exts []string
+		if cert.BasicConstraintsValid {
+			if cert.IsCA {
+				if cert.MaxPathLen > 0 || cert.MaxPathLenZero {
+					exts = append(exts, fmt.Sprintf("BasicConstraints:CA=TRUE,pathlen=%d", cert.MaxPathLen))
+				} else {
+					exts = append(exts, "BasicConstraints:CA=TRUE")
+				}
+			} else {
+				exts = append(exts, "BasicConstraints:CA=FALSE")
+			}
+		}
+		if ku := formatKeyUsage(cert.KeyUsage); ku != "" {
+			exts = append(exts, "KeyUsage:"+ku)
+		}
+		if len(cert.ExtKeyUsage) > 0 {
+			exts = append(exts, "ExtKeyUsage:"+formatExtKeyUsage(cert.ExtKeyUsage))
+		}
+		if san := formatSANs(cert); san != "" {
+			exts = append(exts, "SAN:"+san)
+		}
+		if len(cert.SubjectKeyId) > 0 {
+			exts = append(exts, "SKI:"+shortHex(cert.SubjectKeyId))
+		}
+		if len(cert.AuthorityKeyId) > 0 {
+			exts = append(exts, "AKI:"+shortHex(cert.AuthorityKeyId))
+		}
+
+		subj := cert.Subject.String()
+		if subj == "" {
+			subj = "<empty>"
+		}
+		out = append(out, CertSummary{
+			Role:       role,
+			Path:       path,
+			Index:      idx,
+			Subject:    subj,
+			Issuer:     cert.Issuer.String(),
+			NotBefore:  cert.NotBefore.UTC().Format(time.RFC3339),
+			NotAfter:   cert.NotAfter.UTC().Format(time.RFC3339),
+			KeyType:    describePublicKey(cert.PublicKey),
+			IsCA:       cert.BasicConstraintsValid && cert.IsCA,
+			Extensions: exts,
+		})
+	}
+
+	if len(out) == 0 {
 		return nil, "invalid_input", fmt.Errorf("%s: input does not contain a PEM CERTIFICATE block", role)
 	}
-	cert, err := x509.ParseCertificate(block.Bytes)
-	if err != nil {
-		return nil, "invalid_input", fmt.Errorf("%s: failed to parse X.509 certificate", role)
-	}
+	return out, "", nil
+}
 
-	var exts []string
-	if cert.BasicConstraintsValid {
-		if cert.IsCA {
-			exts = append(exts, "BasicConstraints:CA=TRUE")
-		} else {
-			exts = append(exts, "BasicConstraints:CA=FALSE")
-		}
+func shortHex(b []byte) string {
+	h := hex.EncodeToString(b)
+	if len(h) > 16 {
+		return h[:16] + "..."
 	}
-	if ku := formatKeyUsage(cert.KeyUsage); ku != "" {
-		exts = append(exts, "KeyUsage:"+ku)
-	}
-	if len(cert.ExtKeyUsage) > 0 {
-		exts = append(exts, "ExtKeyUsage:"+formatExtKeyUsage(cert.ExtKeyUsage))
-	}
+	return h
+}
+
+func formatSANs(cert *x509.Certificate) string {
+	var parts []string
 	if len(cert.DNSNames) > 0 {
-		exts = append(exts, "SAN:DNS="+strings.Join(cert.DNSNames, ","))
+		parts = append(parts, "DNS="+strings.Join(cert.DNSNames, ","))
 	}
-
-	return &CertSummary{
-		Role:       role,
-		Path:       path,
-		Subject:    cert.Subject.String(),
-		Issuer:     cert.Issuer.String(),
-		NotBefore:  cert.NotBefore.UTC().Format(time.RFC3339),
-		NotAfter:   cert.NotAfter.UTC().Format(time.RFC3339),
-		KeyType:    describePublicKey(cert.PublicKey),
-		IsCA:       cert.BasicConstraintsValid && cert.IsCA,
-		Extensions: exts,
-	}, "", nil
+	if len(cert.IPAddresses) > 0 {
+		ips := make([]string, 0, len(cert.IPAddresses))
+		for _, ip := range cert.IPAddresses {
+			ips = append(ips, ip.String())
+		}
+		parts = append(parts, "IP="+strings.Join(ips, ","))
+	}
+	if len(cert.EmailAddresses) > 0 {
+		parts = append(parts, "Email="+strings.Join(cert.EmailAddresses, ","))
+	}
+	if len(cert.URIs) > 0 {
+		uris := make([]string, 0, len(cert.URIs))
+		for _, u := range cert.URIs {
+			uris = append(uris, u.String())
+		}
+		parts = append(parts, "URI="+strings.Join(uris, ","))
+	}
+	return strings.Join(parts, ",")
 }
 
 func describePublicKey(pub any) string {
@@ -130,7 +250,7 @@ func describePublicKey(pub any) string {
 	case ed25519.PublicKey:
 		return "Ed25519"
 	default:
-		return "Unknown"
+		return fmt.Sprintf("Other(%T)", pub)
 	}
 }
 
@@ -139,14 +259,29 @@ func formatKeyUsage(ku x509.KeyUsage) string {
 	if ku&x509.KeyUsageDigitalSignature != 0 {
 		parts = append(parts, "digitalSignature")
 	}
+	if ku&x509.KeyUsageContentCommitment != 0 {
+		parts = append(parts, "contentCommitment")
+	}
 	if ku&x509.KeyUsageKeyEncipherment != 0 {
 		parts = append(parts, "keyEncipherment")
+	}
+	if ku&x509.KeyUsageDataEncipherment != 0 {
+		parts = append(parts, "dataEncipherment")
+	}
+	if ku&x509.KeyUsageKeyAgreement != 0 {
+		parts = append(parts, "keyAgreement")
 	}
 	if ku&x509.KeyUsageCertSign != 0 {
 		parts = append(parts, "keyCertSign")
 	}
 	if ku&x509.KeyUsageCRLSign != 0 {
 		parts = append(parts, "cRLSign")
+	}
+	if ku&x509.KeyUsageEncipherOnly != 0 {
+		parts = append(parts, "encipherOnly")
+	}
+	if ku&x509.KeyUsageDecipherOnly != 0 {
+		parts = append(parts, "decipherOnly")
 	}
 	return strings.Join(parts, ",")
 }
@@ -155,6 +290,8 @@ func formatExtKeyUsage(ekus []x509.ExtKeyUsage) string {
 	var parts []string
 	for _, e := range ekus {
 		switch e {
+		case x509.ExtKeyUsageAny:
+			parts = append(parts, "anyExtendedKeyUsage")
 		case x509.ExtKeyUsageServerAuth:
 			parts = append(parts, "serverAuth")
 		case x509.ExtKeyUsageClientAuth:
@@ -163,11 +300,84 @@ func formatExtKeyUsage(ekus []x509.ExtKeyUsage) string {
 			parts = append(parts, "codeSigning")
 		case x509.ExtKeyUsageEmailProtection:
 			parts = append(parts, "emailProtection")
+		case x509.ExtKeyUsageTimeStamping:
+			parts = append(parts, "timeStamping")
+		case x509.ExtKeyUsageOCSPSigning:
+			parts = append(parts, "ocspSigning")
 		default:
 			parts = append(parts, fmt.Sprintf("eku(%d)", int(e)))
 		}
 	}
 	return strings.Join(parts, ",")
+}
+
+func (a *App) emitInspectError(jsonMode bool, errKind, msg string) int {
+	if jsonMode {
+		_ = a.writeJSON(map[string]any{
+			"schema":     "aitls-inspect/v1",
+			"error_kind": errKind,
+			"error":      msg,
+		})
+	} else {
+		fmt.Fprintf(a.stderr, "error (%s): %s\n", errKind, msg)
+	}
+	return 1
+}
+
+func selectCitationForReason(cits []ciphertls.CorpusCitation, reason string) *ciphertls.CorpusCitation {
+	preferred := "-CAfile"
+	switch reason {
+	case "unable_to_get_local_issuer", "unable_to_get_issuer":
+		preferred = "-untrusted"
+	case "certificate_expired", "certificate_not_yet_valid":
+		preferred = "-attime"
+	case "unsuitable_cert_purpose":
+		preferred = "-purpose"
+	}
+	for i := range cits {
+		if cits[i].Option == preferred {
+			c := cits[i]
+			return &c
+		}
+	}
+	if len(cits) > 0 {
+		c := cits[0]
+		return &c
+	}
+	return nil
+}
+
+// resolveMissingIssuer determines the actual missing issuer using OpenSSL's failing error depth
+// and failing subject rather than unconditionally blaming the leaf's issuer.
+func resolveMissingIssuer(certs []CertSummary, depth *int, failingSubject string) string {
+	// Match the failing certificate by subject first (works at depth 0, depth 1, depth N).
+	normFail := normalizeDN(failingSubject)
+	if normFail != "" {
+		for _, c := range certs {
+			if c.Role == "root" {
+				continue
+			}
+			if normalizeDN(c.Subject) == normFail && c.Issuer != "" && !strings.HasPrefix(c.Issuer, "(") {
+				return c.Issuer
+			}
+		}
+	}
+	// Fall back to leaf issuer only when failure occurred at depth 0.
+	if depth != nil && *depth == 0 {
+		for _, c := range certs {
+			if c.Role == "leaf" && c.Issuer != "" && !strings.HasPrefix(c.Issuer, "(") {
+				return c.Issuer
+			}
+		}
+	}
+	return ""
+}
+
+func normalizeDN(s string) string {
+	s = strings.TrimSpace(s)
+	s = strings.ReplaceAll(s, " = ", "=")
+	s = strings.ReplaceAll(s, ", ", ",")
+	return strings.ToLower(s)
 }
 
 // RunInspect inspects a certificate set, prints host stack identity first, and delegates
@@ -178,7 +388,7 @@ func (a *App) RunInspect(ctx context.Context, req InspectRequest) int {
 		corpusDir = resolveCorpusDir()
 	}
 
-	// 1. Pre-check & parse certificates safely (rejects private keys before any output or execution).
+	// 1. Pre-check & parse all certificate blocks safely (bounded reads; rejects private keys).
 	type roleFile struct {
 		role string
 		path string
@@ -190,87 +400,91 @@ func (a *App) RunInspect(ctx context.Context, req InspectRequest) int {
 	inputs = append(inputs, roleFile{role: "root", path: req.RootPath})
 
 	var certs []CertSummary
-	var leafIssuer string
 	for _, in := range inputs {
-		sum, errKind, err := parseCertSummary(in.role, in.path)
+		sums, errKind, err := parseCertBundleSummaries(in.role, in.path)
 		if err != nil {
-			if req.JSON {
-				_ = a.writeJSON(map[string]any{
-					"schema":     "aitls-inspect/v1",
-					"error_kind": errKind,
-					"error":      err.Error(),
-				})
-			} else {
-				fmt.Fprintf(a.stderr, "error (%s): %s\n", errKind, err.Error())
-			}
-			return 1
+			return a.emitInspectError(req.JSON, errKind, err.Error())
 		}
-		if in.role == "leaf" {
-			leafIssuer = sum.Issuer
-		}
-		certs = append(certs, *sum)
+		certs = append(certs, sums...)
 	}
 
 	// 2. Host stack identity from core (`M0.1-d2`: printed first; stack mismatches are findings).
 	stack, err := a.client.ProbeStack(ctx)
 	if err != nil {
-		fmt.Fprintf(a.stderr, "aitls inspect: host probe failed: %v\n", err)
-		return 1
+		return a.emitInspectError(req.JSON, "host_probe_failed", fmt.Sprintf("host probe failed: %v", err))
 	}
 
-	// 3. Delegate chain verification 100% to ciphertls-core and validate schema fail-closed.
+	// 3. Delegate chain verification 100% to ciphertls-core and validate schema + invariants fail-closed.
 	checkRes, rawCheck, err := a.client.CheckChain(ctx, ciphertls.ChainCheckRequest{
 		Binary:        req.Binary,
 		Image:         req.Image,
 		RootPath:      req.RootPath,
 		UntrustedPath: req.UntrustedPath,
 		LeafPath:      req.LeafPath,
+		AttimeUnix:    req.AttimeUnix,
+		Purpose:       req.Purpose,
+		X509Strict:    req.X509Strict,
 		CorpusDir:     corpusDir,
 	})
 	if err != nil {
-		fmt.Fprintf(a.stderr, "aitls inspect: %v\n", err)
-		return 1
+		return a.emitInspectError(req.JSON, "check_failed", err.Error())
 	}
 	if _, err := ciphertls.DecodeCheckResult(rawCheck); err != nil {
-		fmt.Fprintf(a.stderr, "aitls inspect: %v\n", err)
-		return 1
+		return a.emitInspectError(req.JSON, "schema_invalid", err.Error())
 	}
 
 	if req.SaveResultPath != "" {
 		if err := os.WriteFile(req.SaveResultPath, append(rawCheck, '\n'), 0o600); err != nil {
-			fmt.Fprintf(a.stderr, "aitls inspect: save result: %v\n", err)
-			return 1
+			return a.emitInspectError(req.JSON, "save_result_failed", fmt.Sprintf("save result: %v", err))
 		}
 	}
 
-	// 4. Map core CheckResult to operator findings.
+	// 4. Map core CheckResult observations (all reported verify errors) to operator findings.
 	var findings []ChainFinding
 	if checkRes.Execution.Status == "completed" && checkRes.Observation.Outcome == "invalid" {
-		var untrustedCit *ciphertls.CorpusCitation
-		for i := range checkRes.Citations {
-			if checkRes.Citations[i].Option == "-untrusted" {
-				c := checkRes.Citations[i]
-				untrustedCit = &c
-				break
+		errs := checkRes.Observation.Errors
+		if len(errs) == 0 {
+			d := 0
+			if checkRes.Observation.ErrorDepth != nil {
+				d = *checkRes.Observation.ErrorDepth
 			}
-		}
-		if checkRes.Observation.Reason == "unable_to_get_local_issuer" {
-			findings = append(findings, ChainFinding{
-				Kind:          "chain incomplete",
-				Summary:       fmt.Sprintf("chain incomplete: unable to get local issuer certificate for issuer %q", leafIssuer),
-				MissingIssuer: leafIssuer,
-				RuleID:        checkRes.RuleID,
+			errs = []ciphertls.VerifyErrorEntry{{
+				Depth:         d,
 				Reason:        checkRes.Observation.Reason,
-				Citation:      untrustedCit,
-			})
-		} else {
-			findings = append(findings, ChainFinding{
-				Kind:     "chain invalid",
-				Summary:  fmt.Sprintf("chain invalid (%s): %s", checkRes.Observation.Reason, checkRes.Observation.RawDiagnostic),
-				RuleID:   checkRes.RuleID,
-				Reason:   checkRes.Observation.Reason,
-				Citation: untrustedCit,
-			})
+				Subject:       checkRes.Observation.VerifiedSubject,
+				RawDiagnostic: checkRes.Observation.RawDiagnostic,
+			}}
+		}
+		for _, ve := range errs {
+			d := ve.Depth
+			cit := selectCitationForReason(checkRes.Citations, ve.Reason)
+			if ve.Reason == "unable_to_get_local_issuer" || ve.Reason == "unable_to_get_issuer" {
+				missingIssuer := resolveMissingIssuer(certs, &d, ve.Subject)
+				summary := fmt.Sprintf("chain incomplete at depth %d: %s", d, ve.RawDiagnostic)
+				if missingIssuer != "" {
+					summary = fmt.Sprintf("chain incomplete at depth %d: missing issuer %q (%s)", d, missingIssuer, ve.RawDiagnostic)
+				}
+				findings = append(findings, ChainFinding{
+					Kind:           "chain incomplete",
+					Summary:        summary,
+					FailingSubject: ve.Subject,
+					MissingIssuer:  missingIssuer,
+					ErrorDepth:     &d,
+					RuleID:         checkRes.RuleID,
+					Reason:         ve.Reason,
+					Citation:       cit,
+				})
+			} else {
+				findings = append(findings, ChainFinding{
+					Kind:           "chain invalid",
+					Summary:        fmt.Sprintf("chain invalid at depth %d (%s): %s", d, ve.Reason, ve.RawDiagnostic),
+					FailingSubject: ve.Subject,
+					ErrorDepth:     &d,
+					RuleID:         checkRes.RuleID,
+					Reason:         ve.Reason,
+					Citation:       cit,
+				})
+			}
 		}
 	}
 
@@ -300,12 +514,16 @@ func (a *App) RunInspect(ctx context.Context, req InspectRequest) int {
 			}
 		}
 
-		// Parsed certificates (M0.1-d1)
+		// Parsed certificates (M0.1-d1 — all PEM blocks in bundles)
 		fmt.Fprintln(a.stdout, "certificates:")
 		for _, c := range certs {
-			fmt.Fprintf(a.stdout, "  [%s] %s\n", c.Role, c.Path)
+			fmt.Fprintf(a.stdout, "  [%s#%d] %s\n", c.Role, c.Index, c.Path)
 			fmt.Fprintf(a.stdout, "    subject:    %s\n", c.Subject)
 			fmt.Fprintf(a.stdout, "    issuer:     %s\n", c.Issuer)
+			if c.ParseNote != "" {
+				fmt.Fprintf(a.stdout, "    note:       %s\n", c.ParseNote)
+				continue
+			}
 			fmt.Fprintf(a.stdout, "    validity:   %s .. %s\n", c.NotBefore, c.NotAfter)
 			fmt.Fprintf(a.stdout, "    key:        %s (ca=%t)\n", c.KeyType, c.IsCA)
 			if len(c.Extensions) > 0 {
@@ -314,8 +532,10 @@ func (a *App) RunInspect(ctx context.Context, req InspectRequest) int {
 		}
 
 		// Core chain check execution & findings
-		fmt.Fprintf(a.stdout, "check (%s · %s %s):\n",
-			checkRes.RuleID, checkRes.Provenance.Impl, checkRes.Provenance.Version)
+		fmt.Fprintf(a.stdout, "check (%s · %s %s · purpose=%s · strict=%t · verified_at=%d):\n",
+			checkRes.RuleID, checkRes.Provenance.Impl, checkRes.Provenance.Version,
+			checkRes.Provenance.TrustInputs.Purpose, checkRes.Provenance.TrustInputs.X509Strict,
+			checkRes.Provenance.VerifiedAtUnix)
 		if checkRes.Execution.Status != "completed" {
 			fmt.Fprintf(a.stderr, "  execution: %s (%s) — %s\n",
 				checkRes.Execution.Status, checkRes.Execution.ErrorKind, checkRes.Execution.Diagnostic)

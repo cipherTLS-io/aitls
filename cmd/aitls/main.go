@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/ciphertls-io/aitls/internal/companion"
@@ -21,7 +22,7 @@ Usage:
   aitls diff <from-ver> <to-ver> <page> [--corpus <dir>] [--core-bin <path>] [--json]
   aitls doc <page> <section> (--binary <openssl-path> | --impl <name> --version <ver>) [--core-bin <path>] [--packs <dir>] [--json]
   aitls expiry <cert.pem> --binary <openssl-path> [--plan-only | --plan-sha256 <sha>] [--core-bin <path>] [--packs <dir>] [--json]
-  aitls inspect (<leaf.pem> [<int.pem>] <root.pem> | --leaf <pem> [--untrusted <pem>] --root <pem>) (--binary <openssl-path> | --image <ref>) [--save-result <file.json>] [--corpus <dir>] [--core-bin <path>] [--json]
+  aitls inspect (<leaf.pem> [<int.pem>] <root.pem> | --leaf <pem> [--untrusted <pem>] --root <pem>) (--binary <openssl-path> | --image <ref>) [--attime <unix>] [--purpose <name>] [--x509-strict] [--save-result <file.json>] [--corpus <dir>] [--core-bin <path>] [--json]
   aitls explain (--from-result <file.json> [<option>] | <option> --release <ver> [--impl <name>] [--page <page>]) [--corpus <dir>] [--core-bin <path>] [--json]
   aitls ask <request> [--binary <openssl-path>] [--execute] [--router baseline|candidate] [--core-bin <path>] [--packs <dir>] [--json]
 
@@ -67,8 +68,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		app, err := companion.NewApp(companion.Options{CoreBin: coreBin, Stdout: stdout, Stderr: stderr})
 		if err != nil {
-			fmt.Fprintf(stderr, "aitls: %v\n", err)
-			return 1
+			if jsonMode {
+				fmt.Fprintf(stdout, "{\"schema\":\"aitls-version/v1\",\"aitls_version\":%q,\"pinned_core_commit\":%q,\"core_error\":%q}\n",
+					companion.CLIVersion, companion.PinnedCoreCommit, err.Error())
+			} else {
+				fmt.Fprintf(stdout, "aitls %s (pinned core %s)\n", companion.CLIVersion, companion.PinnedCoreCommit)
+				fmt.Fprintf(stderr, "warning: ciphertls-core not located (%v); build cipherTLS-io/core or set CIPHERTLS_CORE_BIN\n", err)
+			}
+			return 0
 		}
 		return app.RunVersion(ctx, jsonMode)
 
@@ -210,7 +217,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		if len(positional) != 2 {
-			fmt.Fprintln(stderr, "aitls doc: expected <page> <section> (e.g. aitls doc x509 -enddate --binary /opt/homebrew/bin/openssl)")
+			fmt.Fprintln(stderr, "aitls doc: expected <page> <section> (e.g. aitls doc x509 -enddate --binary $(command -v openssl))")
 			return 2
 		}
 		if binary == "" && (implName == "" || version == "") {
@@ -380,8 +387,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		})
 
 	case "inspect":
-		var binary, image, rootPath, untrustedPath, leafPath, corpusDir, saveResult, coreBin string
-		var jsonMode bool
+		var binary, image, rootPath, untrustedPath, leafPath, purpose, corpusDir, saveResult, coreBin string
+		var attimeUnix *int64
+		var x509Strict, jsonMode bool
 		var positional []string
 		for i := 0; i < len(rest); i++ {
 			switch rest[i] {
@@ -420,6 +428,27 @@ func run(args []string, stdout, stderr io.Writer) int {
 					return 2
 				}
 				leafPath = rest[i]
+			case "--attime":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --attime requires Unix epoch seconds")
+					return 2
+				}
+				ts, err := strconv.ParseInt(rest[i], 10, 64)
+				if err != nil {
+					fmt.Fprintf(stderr, "aitls inspect: invalid --attime %q\n", rest[i])
+					return 2
+				}
+				attimeUnix = &ts
+			case "--purpose":
+				i++
+				if i >= len(rest) {
+					fmt.Fprintln(stderr, "aitls inspect: --purpose requires a value")
+					return 2
+				}
+				purpose = rest[i]
+			case "--x509-strict":
+				x509Strict = true
 			case "--save-result":
 				i++
 				if i >= len(rest) {
@@ -481,6 +510,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 			RootPath:       rootPath,
 			UntrustedPath:  untrustedPath,
 			LeafPath:       leafPath,
+			AttimeUnix:     attimeUnix,
+			Purpose:        purpose,
+			X509Strict:     x509Strict,
 			CorpusDir:      corpusDir,
 			SaveResultPath: saveResult,
 			JSON:           jsonMode,

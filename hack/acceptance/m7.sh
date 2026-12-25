@@ -19,9 +19,17 @@ if ! command -v "$CARGO" >/dev/null 2>&1 && [ -x "$HOME/.cargo/bin/cargo" ]; the
   export PATH
 fi
 
-OPENSSL_BIN="${CIPHERTLS_TEST_OPENSSL:-/opt/homebrew/bin/openssl}"
-if [ ! -x "$OPENSSL_BIN" ]; then
-  echo "M7 FAIL: OpenSSL 4.1.x executable not found at $OPENSSL_BIN (set CIPHERTLS_TEST_OPENSSL)" >&2
+OPENSSL_BIN="${CIPHERTLS_TEST_OPENSSL:-}"
+if [ -z "$OPENSSL_BIN" ]; then
+  for cand in /opt/homebrew/bin/openssl /usr/local/bin/openssl /usr/bin/openssl; do
+    if [ -x "$cand" ] && "$cand" version 2>/dev/null | grep -q '^OpenSSL '; then
+      OPENSSL_BIN="$cand"
+      break
+    fi
+  done
+fi
+if [ -z "$OPENSSL_BIN" ] || [ ! -x "$OPENSSL_BIN" ]; then
+  echo "M7 FAIL: no OpenSSL executable found (set CIPHERTLS_TEST_OPENSSL)" >&2
   exit 1
 fi
 

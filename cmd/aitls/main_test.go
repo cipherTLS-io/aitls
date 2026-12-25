@@ -21,20 +21,40 @@ import (
 	ciphertls "github.com/ciphertls-io/core/bindings/go"
 )
 
-const (
-	homebrewOpenSSL = "/opt/homebrew/bin/openssl"
-	appleLibreSSL   = "/usr/bin/openssl"
-)
-
 func requireOpenSSL410(t *testing.T) string {
 	t.Helper()
 	if envBin := os.Getenv("CIPHERTLS_TEST_OPENSSL"); envBin != "" {
 		return envBin
 	}
-	if _, err := os.Stat(homebrewOpenSSL); err == nil {
-		return homebrewOpenSSL
+	for _, cand := range []string{"/opt/homebrew/bin/openssl", "/usr/local/bin/openssl", "/usr/bin/openssl"} {
+		if _, err := os.Stat(cand); err != nil {
+			continue
+		}
+		out, err := exec.Command(cand, "version").Output()
+		if err == nil && strings.HasPrefix(strings.TrimSpace(string(out)), "OpenSSL ") {
+			return cand
+		}
 	}
-	t.Skip("OpenSSL 4.1.0 binary not present at /opt/homebrew/bin/openssl (set CIPHERTLS_TEST_OPENSSL)")
+	if p, err := exec.LookPath("openssl"); err == nil {
+		out, err := exec.Command(p, "version").Output()
+		if err == nil && strings.HasPrefix(strings.TrimSpace(string(out)), "OpenSSL ") {
+			return p
+		}
+	}
+	t.Skip("no OpenSSL binary found (set CIPHERTLS_TEST_OPENSSL)")
+	return ""
+}
+
+func findLibreSSLBinary() string {
+	for _, cand := range []string{"/usr/bin/openssl"} {
+		if _, err := os.Stat(cand); err != nil {
+			continue
+		}
+		out, err := exec.Command(cand, "version").Output()
+		if err == nil && strings.HasPrefix(strings.TrimSpace(string(out)), "LibreSSL ") {
+			return cand
+		}
+	}
 	return ""
 }
 
@@ -145,10 +165,10 @@ func TestAITLS_M6_DocAndProbe(t *testing.T) {
 	if rc == 0 || !strings.Contains(errBuf.String(), "unsupported") {
 		t.Fatalf("expected unsupported 3.5.0 failure, rc=%d stderr=%s", rc, errBuf.String())
 	}
-	if _, err := os.Stat(appleLibreSSL); err == nil {
+	if libreBin := findLibreSSLBinary(); libreBin != "" {
 		out.Reset()
 		errBuf.Reset()
-		rc = run([]string{"probe", "--binary", appleLibreSSL, "--core-bin", coreBin, "--packs", packsDir}, &out, &errBuf)
+		rc = run([]string{"probe", "--binary", libreBin, "--core-bin", coreBin, "--packs", packsDir}, &out, &errBuf)
 		if rc == 0 || !strings.Contains(out.String(), "supported: false") {
 			t.Fatalf("expected LibreSSL probe fail-closed, rc=%d stdout=%s", rc, out.String())
 		}
@@ -543,5 +563,39 @@ func TestAITLS_M0_InspectAndExplain(t *testing.T) {
 	rc = run([]string{"explain", "-untrusted", "--impl", "LibreSSL", "--release", "3.3", "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
 	if rc == 0 || !strings.Contains(errBuf.String(), "LibreSSL") {
 		t.Fatalf("expected LibreSSL explain fail-closed, rc=%d stderr=%s", rc, errBuf.String())
+	}
+
+	// 7. Multi-cert PEM bundle in --untrusted renders ALL blocks (not just block #1).
+	bundlePath := filepath.Join(t.TempDir(), "bundle.pem")
+	intBytes, err := os.ReadFile(intPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootBytes, err := os.ReadFile(rootPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bundlePath, append(append([]byte{}, intBytes...), rootBytes...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	rc = run([]string{"inspect", leafPath, bundlePath, rootPath, "--binary", opensslBin, "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
+	if rc != 0 {
+		t.Fatalf("inspect multi-cert bundle rc=%d stderr=%s stdout=%s", rc, errBuf.String(), out.String())
+	}
+	if !strings.Contains(out.String(), "[untrusted#1]") || !strings.Contains(out.String(), "[untrusted#2]") {
+		t.Fatalf("expected both PEM blocks in bundle displayed, got:\n%s", out.String())
+	}
+
+	// 8. Expired check via --attime cites -attime (NOT -untrusted).
+	out.Reset()
+	errBuf.Reset()
+	rc = run([]string{"inspect", leafPath, intPath, rootPath, "--binary", opensslBin, "--attime", "946684800", "--corpus", corpusDir, "--core-bin", coreBin}, &out, &errBuf)
+	if rc == 0 {
+		t.Fatalf("expected nonzero exit for past --attime, stdout=%s", out.String())
+	}
+	if !strings.Contains(out.String(), "-attime") || strings.Contains(out.String(), "citation: openssl-verify OPTIONS -untrusted") {
+		t.Fatalf("expected -attime citation (not -untrusted) for time error, got:\n%s", out.String())
 	}
 }
