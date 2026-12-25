@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	CLIVersion       = "0.1.0"
-	PinnedCoreCommit = "d956333"
+	CLIVersion       = "0.1.1"
+	PinnedCoreCommit = "e7c9871"
 )
 
 // Options configures how the companion locates ciphertls-core and its reference packs.

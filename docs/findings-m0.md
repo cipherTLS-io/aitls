@@ -1,7 +1,7 @@
 # M0 Findings — Chain Inspection, Host Stack Context, and Release-Bound Explanation
 
 Date: 2026-12-25 (updated after skeptic PKI & POD-expansion hardening)
-Pinned core SDK: `github.com/ciphertls-io/core/bindings/go` @ `d956333`
+Pinned core SDK: `github.com/ciphertls-io/core/bindings/go v0.1.1` (`e7c9871`)
 Verified against: macOS (`darwin/arm64`), Homebrew `OpenSSL 4.1.1`, Apple `LibreSSL 3.3.6` (Linux-safe OpenSSL/LibreSSL discovery verified in test helpers)
 
 ## 1. Parser choice & OpenSSL-first PQC handling (`M0.0`)
@@ -43,5 +43,6 @@ Verified against: macOS (`darwin/arm64`), Homebrew `OpenSSL 4.1.1`, Apple `Libre
 
 - Host-pinned OpenSSL execution (`--binary`) is verified end-to-end in `hack/acceptance/m0.sh` and
   `TestAITLS_M0_InspectAndExplain`.
-- Container execution (`--image <ref>`) is wired through `core`'s hardened container runner; live
-  `docker build` of `core/images/openssl-{3.5,4.1}` awaits a running Docker daemon (`core` `M0.1`).
+- Container execution (`--image <ref>`) is wired through `core`'s hardened container runner and
+  verified live against digest-pinned `ciphertls-openssl:3.5.9` and `ciphertls-openssl:4.1.1`
+  (`core` `M0` PASS).

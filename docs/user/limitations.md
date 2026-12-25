@@ -17,8 +17,8 @@ built**. Where this page disagrees with a roadmap or mockup, this page wins.
 - **Not yet completed (`M1`–`M3`, container digests, prebuilt releases):**
   - Directory trust graphs (`M1`), keyboard-driven TUI panes (`M2`), and named policy rule sets
     (`M3`) are still pending skeletons.
-  - `aitls inspect --image <ref>` is wired through `core`, but `core`'s `M0.1` Docker images have
-    not yet been built and digest-pinned against a running container daemon.
+  - `aitls inspect --image <ref>` is wired through `core`'s verified pinned container runner
+    (`ciphertls-openssl:3.5.9` and `4.1.1` built & verified in `core` `M0.1`).
   - No prebuilt binary releases are published yet; build from source.
   - Optional `aitls ask` (`M7`) uses a tiny zero-weight lexical scoping adapter covering a single
     task (`certificate.expiry`), not an LLM. `M7` documented why bundling a model is unnecessary
