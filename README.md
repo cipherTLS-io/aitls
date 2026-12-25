@@ -30,15 +30,16 @@ published yet. Start with the [M6 quickstart](docs/user/README.md), [M0 findings
 [M6 findings](docs/findings-m6.md), [M7 findings](docs/findings-m7.md),
 [limitations](docs/user/limitations.md), and [design](docs/DESIGN.md).
 
-**AITLS** (`ciphertls-io/aitls`, CLI `aitls`) is the AI-grounded companion and operator CLI for
-the real OpenSSL you already run — part of the **CipherTLS** (`ciphertls-io`) initiative.
+**AITLS** (`ciphertls-io/aitls`, CLI `aitls`) is a deterministic companion and execution guardrail
+CLI for the real OpenSSL you already run — built for both humans and external AI agents as part of
+the **CipherTLS** (`ciphertls-io`) initiative.
 
 - **`v0.1` (`M6`) — Deterministic companion first:** Look up release-pinned OpenSSL documentation
-  beside your selected binary and execute explicit, typed read-only tasks (`certificate.expiry`)
-  with zero shell interpolation and zero model dependency.
-- **`v0.1` optional (`M7`) — Bounded natural-language routing:** Evaluate an optional `aitls ask`
-  entry point that maps plain-English intent to reviewed task IDs and typed slots — never raw
-  `argv`, never unreviewed execution — measured honestly against the deterministic baseline.
+  beside your selected binary (`3.0.22`, `3.5.9`, `4.1.0`, `4.1.1`) and execute explicit, typed
+  read-only tasks (`certificate.expiry`) with zero shell interpolation and zero model dependency.
+- **`v0.1` optional (`M7`) — Bounded NL scoping experiment:** Evaluates a compile-time optional,
+  zero-weight lexical `aitls ask` boundary (1 task, review-only by default — never raw `argv`,
+  never unreviewed execution) documenting why we did *not* bundle an LLM for `v0.1`.
 - **`M0` — Operator inspection walking skeleton:** Multi-stack host probe (`aitls probe --all`),
   release manual diff (`aitls diff 3.5 4.1 openssl-req`), certificate chain inspection
   (`aitls inspect leaf.pem [int.pem] root.pem`) delegating real `openssl verify` to `core`, and
