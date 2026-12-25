@@ -1,2 +1,2 @@
-github.com/ciphertls-io/core/bindings/go v0.1.0 h1:28Spod0wwCnhJJ2zcjImN1rjrUdRs2Z6enn+5srurDk=
-github.com/ciphertls-io/core/bindings/go v0.1.0/go.mod h1:i0fqFX9gP2Hgpuph54CZbzunQIO9CzckU7C2YnYofJU=
+github.com/ciphertls-io/core/bindings/go v0.1.1-0.20261225074353-d956333fe475 h1:moej0LPxaUE0kKyyYREdIpOzrKyHxDvUOefuUJKI4nk=
+github.com/ciphertls-io/core/bindings/go v0.1.1-0.20261225074353-d956333fe475/go.mod h1:i0fqFX9gP2Hgpuph54CZbzunQIO9CzckU7C2YnYofJU=
